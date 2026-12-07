@@ -2258,7 +2258,6 @@ class DropdownTableWidget extends HTMLElement {
         e.preventDefault();
         if (!self._selAnchor) { return; }
 
-        var allCells2 = self._getAllMeasureCells();
         var measureKeys2 = [];
         var firstRow2 = self.shadowRoot.querySelector("tbody tr[data-row-index]");
         if (firstRow2) {
@@ -2743,7 +2742,6 @@ class DropdownTableWidget extends HTMLElement {
 
   // ─── Render ───────────────────────────────────────────────────
   _render() {
-    var self      = this;
     // Caches por render: opções podem ter mudado (binding, getMembers, painel)
     this._defaultMemberCache = {};
     this._memberLabelIndex = {};
@@ -2904,6 +2902,7 @@ class DropdownTableWidget extends HTMLElement {
     this._multiComboAccounts = {};
     for (var mca in combosByAccount) {
       var mcaCount = 0;
+      // eslint-disable-next-line no-unused-vars -- só conta as combinações
       for (var mck in combosByAccount[mca]) { mcaCount++; }
       if (mcaCount > 1) { this._multiComboAccounts[mca] = mcaCount; }
     }
@@ -3237,7 +3236,6 @@ class DropdownTableWidget extends HTMLElement {
 
   // Edição de uma célula de medida: registra a alteração pendente e avisa o SAC
   _onMeasureChange(inputEl, rowIdx, measureKey, measureId) {
-    var self = this;
     var rawInputValue = inputEl.value;
     var newVal = this._parseLocaleNumber(rawInputValue);
     if (isNaN(newVal)) { newVal = 0; }
@@ -3386,7 +3384,6 @@ class DropdownTableWidget extends HTMLElement {
     var filteredOptions = [];
     for (var fi = 0; fi < options.length; fi++) {
       var opt = options[fi];
-      var val = (opt.value || "").toLowerCase();
       if (this._cleanMemberId(opt.value).toUpperCase() === "ROOT") { continue; }
       filteredOptions.push(opt);
     }

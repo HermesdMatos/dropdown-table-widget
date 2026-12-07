@@ -5,6 +5,7 @@
   "description": "Custom widget de planejamento para SAP Analytics Cloud (tabela com dropdowns por linha)",
   "scripts": {
     "test": "node tools/run-tests.js",
+    "lint": "npx --yes eslint@10 .",
     "serve": "node test/server.js"
   }
 }

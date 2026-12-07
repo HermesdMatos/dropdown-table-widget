@@ -125,9 +125,10 @@ Padrão **SAP Horizon (Fiori), densidade compacta**: fonte 72, cabeçalho branco
 
 ```bash
 npm test            # roda o harness num Chrome/Edge headless (CHROME_PATH para outro navegador)
+npm run lint        # ESLint só com regras de erro (variável não declarada, chave duplicada...)
 node test/server.js # mesmos testes no navegador, com a tabela visível
 ```
-- O **GitHub Actions** (`.github/workflows/tests.yml`) roda `npm test` a cada push e pull request. Rode `npm test` antes de criar a tag de versão.
+- O **GitHub Actions** (`.github/workflows/tests.yml`) roda o ESLint e o `npm test` a cada push e pull request. Rode `npm test` antes de criar a tag de versão.
 - `http://127.0.0.1:5180/` roda os testes automáticos (modo explícito, getMembers, legado, save sem reenvio, regras de negócio, netos, regressões da revisão).
 - `http://127.0.0.1:5180/coexist.html` carrega PROD (branch `main`) + DEV na mesma página.
 
