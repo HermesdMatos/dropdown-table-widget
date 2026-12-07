@@ -20,6 +20,10 @@ jobs:
           node --check dropdown-table-widget-v2.js
           node --check style-panel.js
           node -e "JSON.parse(require('fs').readFileSync('dropdowntable.json','utf8')); JSON.parse(require('fs').readFileSync('dropdowntable-dev.json','utf8'))"
+      - name: Widget gerado em dia com src/widget/
+        run: node tools/build-widget.js --check
+      - name: ESLint (só regras de erro, sem estilo)
+        run: npx --yes eslint@10 .
       - name: Testes no Chrome headless
         run: node tools/run-tests.js
         env:

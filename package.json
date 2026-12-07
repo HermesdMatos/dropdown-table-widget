@@ -1,10 +1,12 @@
 {
   "name": "dropdown-table-widget",
-  "version": "2.16.0",
+  "version": "2.16.1",
   "private": true,
   "description": "Custom widget de planejamento para SAP Analytics Cloud (tabela com dropdowns por linha)",
   "scripts": {
+    "build": "node tools/build-widget.js",
     "test": "node tools/run-tests.js",
+    "lint": "npx --yes eslint@10 .",
     "serve": "node test/server.js"
   }
 }

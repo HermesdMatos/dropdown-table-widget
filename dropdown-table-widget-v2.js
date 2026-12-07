@@ -1,10 +1,12 @@
-// Dropdown Table Widget (SAP Analytics Cloud custom widget) — v2.16.0
+// Dropdown Table Widget (SAP Analytics Cloud custom widget) — v2.16.1
 //
 // Tabela de planejamento: contas em linhas, dimensões escolhidas por dropdown (validação de
 // dados), medidas editáveis e lista de gravação pronta para Table.getPlanning().setUserInput().
 // Regras de negócio e configuração: ver README.md. Histórico completo: git log.
 //
 // Ambiente: navegador do SAC (Optimized Story Experience). Sem dependências externas.
+//
+// ARQUIVO GERADO por tools/build-widget.js a partir de src/widget/ — edite as partes lá e rode o build.
 
 (function() {
 
@@ -15,7 +17,7 @@ try {
   var dtScript = document.currentScript;
   var dtTagMatch = dtScript && dtScript.src ? dtScript.src.match(/[?&]tag=([a-z0-9-]+)/i) : null;
   if (dtTagMatch) { DT_TAG = dtTagMatch[1].toLowerCase(); }
-} catch(e) {}
+} catch(e) { /* sem currentScript: fica a tag padrão (o widget ainda não existe para logar) */ }
 
 var TMPL = document.createElement("template");
 TMPL.innerHTML = `
@@ -923,7 +925,7 @@ class DropdownTableWidget extends HTMLElement {
       var args = ["[DropdownTable]"];
       for (var i = 0; i < arguments.length; i++) { args.push(arguments[i]); }
       console.log.apply(console, args);
-    } catch(e) {}
+    } catch(e) { /* o próprio log falhou: não há onde registrar */ }
   }
 
   // Linha com algum valor nas medidas. Sem valor, as folhas que o SAC manda (com "Incluir
@@ -1141,7 +1143,7 @@ class DropdownTableWidget extends HTMLElement {
   // "NÃO APLICÁVEL" / "Nao Aplicavel" / "NAO_APLICAVEL" → "NAOAPLICAVEL"
   _normalizeLabel(s) {
     var t = String(s || "").toUpperCase();
-    try { t = t.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch(e) {}
+    try { t = t.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch(e) { /* navegador sem normalize: compara com acento */ }
     return t.replace(/[^A-Z0-9]/g, "");
   }
 
@@ -1329,10 +1331,10 @@ class DropdownTableWidget extends HTMLElement {
     this._render();
   }
   get selectedCellData() { return JSON.stringify(this._selectedCellData); }
-  set selectedCellData(v) { try { this._selectedCellData = JSON.parse(v); } catch(e) {} }
+  set selectedCellData(v) { try { this._selectedCellData = JSON.parse(v); } catch(e) { this._debugLog("selectedCellData: JSON inválido, mantido o anterior", v); } }
 
   get lastAddMemberRequest() { return JSON.stringify(this._lastAddMemberRequest || {}); }
-  set lastAddMemberRequest(v) { try { this._lastAddMemberRequest = JSON.parse(v); } catch(e) {} }
+  set lastAddMemberRequest(v) { try { this._lastAddMemberRequest = JSON.parse(v); } catch(e) { this._debugLog("lastAddMemberRequest: JSON inválido, mantido o anterior", v); } }
 
   get newMemberId()          { return this._newMemberId          || ""; }
   set newMemberId(v)          { this._newMemberId          = v || ""; }
@@ -2258,7 +2260,6 @@ class DropdownTableWidget extends HTMLElement {
         e.preventDefault();
         if (!self._selAnchor) { return; }
 
-        var allCells2 = self._getAllMeasureCells();
         var measureKeys2 = [];
         var firstRow2 = self.shadowRoot.querySelector("tbody tr[data-row-index]");
         if (firstRow2) {
@@ -2340,7 +2341,7 @@ class DropdownTableWidget extends HTMLElement {
         if (dimMeta && dimMeta.id) {
           resolvedDimId = dimMeta.id;
         }
-      } catch(ex) {}
+      } catch(ex) { this._debugLog("menu de contexto: id real da dimensão não resolvido", dimensionId, ex); }
     }
 
     this._ctxTarget = {
@@ -2533,7 +2534,7 @@ class DropdownTableWidget extends HTMLElement {
           var match = cell.parentId.match(/\.&\[([^\]]+)\]$/);
           if (match) { inputParent.value = match[1]; }
         }
-      } catch(ex) { /* silently skip */ }
+      } catch(ex) { this._debugLog("adicionar membro: pai não sugerido", ex); }
     }
 
     inputId.classList.remove("error");
@@ -2743,7 +2744,6 @@ class DropdownTableWidget extends HTMLElement {
 
   // ─── Render ───────────────────────────────────────────────────
   _render() {
-    var self      = this;
     // Caches por render: opções podem ter mudado (binding, getMembers, painel)
     this._defaultMemberCache = {};
     this._memberLabelIndex = {};
@@ -2751,30 +2751,8 @@ class DropdownTableWidget extends HTMLElement {
     var headerRow = this.shadowRoot.getElementById("dt-header");
     var tbody     = this.shadowRoot.getElementById("dt-body");
     var emptyMsg  = this.shadowRoot.getElementById("dt-empty");
-    var titleEl   = this.shadowRoot.getElementById("dt-title");
 
-    // Renderiza título
-    if (titleEl) {
-      if (this._tableTitle) {
-        titleEl.textContent    = this._tableTitle;
-        titleEl.style.color    = this._titleColor  || "#1d2d3e";
-        titleEl.style.fontSize = this._titleSize   || "16px";
-        titleEl.style.textAlign = this._titleAlign || "left";
-        titleEl.classList.remove("hidden");
-      } else {
-        titleEl.classList.add("hidden");
-      }
-    }
-
-    // Renderiza toolbar
-    // Toolbar Fiori: título à esquerda e Salvar à direita; some só se não houver nenhum dos dois
-    var toolbarEl = this.shadowRoot.getElementById("dt-toolbar");
-    var saveBtnEl = this.shadowRoot.getElementById("dt-save-btn");
-    if (saveBtnEl) { saveBtnEl.classList.toggle("hidden", !this._showSaveButton); }
-    if (toolbarEl) {
-      if (this._showSaveButton || this._tableTitle) { toolbarEl.classList.remove("hidden"); }
-      else { toolbarEl.classList.add("hidden"); }
-    }
+    this._renderTitleAndToolbar();
 
     headerRow.innerHTML = "";
     tbody.innerHTML = "";
@@ -2794,7 +2772,57 @@ class DropdownTableWidget extends HTMLElement {
       measureIds.push(this._getMeasureIdByKey("measures_" + mvi));
     }
 
-    // ── Cabeçalho (setMeasureLabels sobrescreve os rótulos de medida a qualquer momento) ──
+    this._renderHeaderRow(headerRow, dimensions, measureKeys);
+
+    var childrenByParent = this._collectChildrenByParent(dimensions);
+    var bestRowByDim0 = this._pickBestRowPerAccount(dimensions);
+    var renderList = this._buildRenderList(bestRowByDim0, childrenByParent);
+
+    var totalCols = dimensions.length + measureKeys.length;
+    var self2 = this;
+    var ctx = { dimensions: dimensions, measureKeys: measureKeys, measureIds: measureIds, childrenByParent: childrenByParent, tbody: tbody };
+    var renderRow = function(ri) { self2._renderDataRow(ri, ctx); };
+
+    for (var ri2 = 0; ri2 < renderList.length; ri2++) {
+      var item = renderList[ri2];
+      if (item.type === "header") {
+        this._renderGroupRow(tbody, "dt-group-header", "dt-group-cell", item.label, totalCols);
+      } else if (item.type === "subheader") {
+        this._renderGroupRow(tbody, "dt-subheader", "dt-subgroup-cell", item.label, totalCols);
+      } else if (item.type === "subgroupSelect") {
+        this._renderSubgroupSelect(item, renderRow, bestRowByDim0);
+      } else {
+        renderRow(item.rowIndex);
+      }
+    }
+  }
+
+  // Título e toolbar Fiori: título à esquerda e Salvar à direita; some só se não houver nenhum dos dois
+  _renderTitleAndToolbar() {
+    var titleEl = this.shadowRoot.getElementById("dt-title");
+    if (titleEl) {
+      if (this._tableTitle) {
+        titleEl.textContent    = this._tableTitle;
+        titleEl.style.color    = this._titleColor  || "#1d2d3e";
+        titleEl.style.fontSize = this._titleSize   || "16px";
+        titleEl.style.textAlign = this._titleAlign || "left";
+        titleEl.classList.remove("hidden");
+      } else {
+        titleEl.classList.add("hidden");
+      }
+    }
+
+    var toolbarEl = this.shadowRoot.getElementById("dt-toolbar");
+    var saveBtnEl = this.shadowRoot.getElementById("dt-save-btn");
+    if (saveBtnEl) { saveBtnEl.classList.toggle("hidden", !this._showSaveButton); }
+    if (toolbarEl) {
+      if (this._showSaveButton || this._tableTitle) { toolbarEl.classList.remove("hidden"); }
+      else { toolbarEl.classList.add("hidden"); }
+    }
+  }
+
+  // Cabeçalho (setMeasureLabels sobrescreve os rótulos de medida a qualquer momento)
+  _renderHeaderRow(headerRow, dimensions, measureKeys) {
     var colMin = this._colWidth === "auto" ? null : this._colWidth + "px";
     for (var i = 0; i < dimensions.length; i++) {
       var th = document.createElement("th");
@@ -2810,8 +2838,10 @@ class DropdownTableWidget extends HTMLElement {
       thm.style.minWidth  = colMin || "100px";
       headerRow.appendChild(thm);
     }
+  }
 
-    // ── Filhos de cada nó no binding principal (opções e detecção de nós) ──
+  // Filhos de cada nó no binding principal (opções e detecção de nós), por dimensão
+  _collectChildrenByParent(dimensions) {
     var childrenByParent = {};
     for (var cbd = 0; cbd < dimensions.length; cbd++) {
       var cbdk = "dimensions_" + cbd;
@@ -2826,13 +2856,13 @@ class DropdownTableWidget extends HTMLElement {
       }
       childrenByParent[cbdk] = byParent;
     }
+    return childrenByParent;
+  }
 
-    // ── Lista de linhas ──
-    var renderList = [];
-    var rendered = {};
-
-    // Pré-seleciona por dimensions_0.id a linha com maior soma de medidas
-    // Evita exibir linha zerada (ex: CLIENTE=0) quando existe linha com valor real (ex: SAPORE=6)
+  // Escolhe, por conta (dimensions_0.id), a linha do binding que aparece na tabela.
+  // Evita exibir linha zerada (ex: CLIENTE=0) quando existe linha com valor real (ex: SAPORE=6).
+  // Também preenche _multiComboAccounts (contas com mais de uma combinação gravada ≠ 0).
+  _pickBestRowPerAccount(dimensions) {
     var bestRowByDim0 = {};
     var combosByAccount = {};
     var gateCfg = this._gateConfig(); // regra de liberação: base NÃO APLICÁVEL só aparece sem combinação real
@@ -2904,10 +2934,18 @@ class DropdownTableWidget extends HTMLElement {
     this._multiComboAccounts = {};
     for (var mca in combosByAccount) {
       var mcaCount = 0;
+      // eslint-disable-next-line no-unused-vars -- só conta as combinações
       for (var mck in combosByAccount[mca]) { mcaCount++; }
       if (mcaCount > 1) { this._multiComboAccounts[mca] = mcaCount; }
     }
+    return bestRowByDim0;
+  }
 
+  // Lista do que vai na tabela, na ordem: grupo (header), subgrupo (subheader), linha (row) e,
+  // no modo explícito, subgrupo de netos (subgroupSelect)
+  _buildRenderList(bestRowByDim0, childrenByParent) {
+    var renderList = [];
+    var rendered = {};
     for (var rl = 0; rl < this._data.length; rl++) {
       var rlCell = this._data[rl]["dimensions_0"] || {};
       if (!rlCell.id || rendered[rlCell.id]) { continue; }
@@ -2931,217 +2969,216 @@ class DropdownTableWidget extends HTMLElement {
       }
     }
 
-    // Subgrupos de netos (ex: FINANCEIRO > MÁQUINA DE CARTÃO > máquinas): em vez de uma linha por
-    // filho, uma linha só com um dropdown para escolher qual filho visualizar (modo sem script)
-    if (this._isExplicitDropdownMode()) {
-      var sgChildren = {};
-      var sgNested = {};
-      for (var sgi = 0; sgi < renderList.length; sgi++) {
-        var sgItem = renderList[sgi];
-        var sgCell = this._data[sgItem.rowIndex]["dimensions_0"] || {};
-        if (!sgCell.parentId) { continue; }
-        if (sgItem.type === "row") {
-          if (!sgChildren[sgCell.parentId]) { sgChildren[sgCell.parentId] = []; }
-          sgChildren[sgCell.parentId].push(sgItem.rowIndex);
-        } else if (sgItem.type === "subheader") {
-          sgNested[sgCell.parentId] = true;
-        }
+    if (this._isExplicitDropdownMode()) { renderList = this._groupGrandchildren(renderList); }
+    return renderList;
+  }
+
+  // Subgrupos de netos (ex: FINANCEIRO > MÁQUINA DE CARTÃO > máquinas): em vez de uma linha por
+  // filho, uma linha só com um dropdown para escolher qual filho visualizar (modo sem script)
+  _groupGrandchildren(renderList) {
+    var sgChildren = {};
+    var sgNested = {};
+    for (var sgi = 0; sgi < renderList.length; sgi++) {
+      var sgItem = renderList[sgi];
+      var sgCell = this._data[sgItem.rowIndex]["dimensions_0"] || {};
+      if (!sgCell.parentId) { continue; }
+      if (sgItem.type === "row") {
+        if (!sgChildren[sgCell.parentId]) { sgChildren[sgCell.parentId] = []; }
+        sgChildren[sgCell.parentId].push(sgItem.rowIndex);
+      } else if (sgItem.type === "subheader") {
+        sgNested[sgCell.parentId] = true;
       }
-      var sgConsumed = {};
-      var sgList = [];
-      for (var sgj = 0; sgj < renderList.length; sgj++) {
-        var sgIt = renderList[sgj];
-        if (sgIt.type === "row" && sgConsumed[sgIt.rowIndex]) { continue; }
-        sgList.push(sgIt);
-        if (sgIt.type !== "subheader") { continue; }
-        var sgId = (this._data[sgIt.rowIndex]["dimensions_0"] || {}).id;
-        var sgKids = sgChildren[sgId];
-        if (!sgKids || sgKids.length < 2 || sgNested[sgId]) { continue; }
-        for (var sgk = 0; sgk < sgKids.length; sgk++) { sgConsumed[sgKids[sgk]] = true; }
-        sgList.push({ type: "subgroupSelect", parentId: sgId, children: sgKids });
-      }
-      renderList = sgList;
+    }
+    var sgConsumed = {};
+    var sgList = [];
+    for (var sgj = 0; sgj < renderList.length; sgj++) {
+      var sgIt = renderList[sgj];
+      if (sgIt.type === "row" && sgConsumed[sgIt.rowIndex]) { continue; }
+      sgList.push(sgIt);
+      if (sgIt.type !== "subheader") { continue; }
+      var sgId = (this._data[sgIt.rowIndex]["dimensions_0"] || {}).id;
+      var sgKids = sgChildren[sgId];
+      if (!sgKids || sgKids.length < 2 || sgNested[sgId]) { continue; }
+      for (var sgk = 0; sgk < sgKids.length; sgk++) { sgConsumed[sgKids[sgk]] = true; }
+      sgList.push({ type: "subgroupSelect", parentId: sgId, children: sgKids });
+    }
+    return sgList;
+  }
+
+  // Linha de grupo ou subgrupo: uma célula ocupando todas as colunas
+  _renderGroupRow(tbody, trClass, tdClass, label, totalCols) {
+    var tr = document.createElement("tr");
+    var td = document.createElement("td");
+    td.colSpan = totalCols;
+    td.className = tdClass;
+    tr.classList.add(trClass);
+    td.textContent = label;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  // Linha de dados de uma conta: células de dimensão, células de medida, destaque de falha e bloqueio.
+  // ctx = { dimensions, measureKeys, measureIds, childrenByParent, tbody }
+  _renderDataRow(ri, ctx) {
+    var rowData = this._data[ri];
+    var tr = document.createElement("tr");
+    tr.dataset.rowIndex = ri;
+
+    var firstDimCell = rowData["dimensions_0"] || {};
+    var isParentRow = firstDimCell.isCollapsed === true;
+    if (isParentRow) { tr.classList.add("dt-parent-row"); }
+
+    for (var di2 = 0; di2 < ctx.dimensions.length; di2++) {
+      tr.appendChild(this._renderDimensionCell(ri, di2, ctx));
     }
 
-    var totalCols = dimensions.length + measureKeys.length;
+    // Células de medida. O endereço da linha é o mesmo para todas as medidas: calculado uma vez
+    var visualAddrStr = this._buildRowAddrStr(ri, null, true);
+    for (var mi2 = 0; mi2 < ctx.measureKeys.length; mi2++) {
+      tr.appendChild(this._renderMeasureCell(ri, ctx.measureKeys[mi2], ctx.measureIds[mi2], visualAddrStr));
+    }
+
+    // Gravação que falhou no último save: linha destacada até salvar de novo
+    if (this._failedRows && this._failedRows[firstDimCell.id || String(ri)]) { tr.classList.add("dt-row-failed"); }
+    // Bloqueio por regra de negócio (CLIENTE → 0; tudo NÃO APLICÁVEL → sem valores)
+    this._applyRowLock(ri, tr);
+
+    ctx.tbody.appendChild(tr);
+  }
+
+  // Célula de uma dimensão: dropdown (dimensão marcada) ou texto com menu de contexto (conta)
+  _renderDimensionCell(ri, di2, ctx) {
     var self2 = this;
+    var rowData = this._data[ri];
+    var childrenByParent = ctx.childrenByParent;
+    var dim2  = ctx.dimensions[di2];
+    var dk2   = "dimensions_" + di2;
+    var td    = document.createElement("td");
+    var cData = rowData[dk2] || {};
 
-    var renderRow = function(ri) {
-      var rowData = self2._data[ri];
-      var tr = document.createElement("tr");
-      tr.dataset.rowIndex = ri;
+    var dim0ForKey = rowData["dimensions_0"] || {};
+    var rowKey0 = dim0ForKey.id || String(ri);
+    var localSelection = this._localSelections && this._localSelections[rowKey0] ? this._localSelections[rowKey0][dk2] : null;
 
-      var firstDimCell = rowData["dimensions_0"] || {};
-      var isParentRow = firstDimCell.isCollapsed === true;
-      if (isParentRow) { tr.classList.add("dt-parent-row"); }
+    var cLbl = cData.label || cData.id || "";
+    var cId  = cData.id || "";
+    // ID original do binding (para highlight correto ao abrir dropdown)
+    var bindingId = (rowData[dk2] || {}).id || "";
 
-      for (var di2 = 0; di2 < dimensions.length; di2++) {
-        var dim2  = dimensions[di2];
-        var dk2   = "dimensions_" + di2;
-        var td    = document.createElement("td");
-        var cData = rowData[dk2] || {};
+    var nodeId = bindingId; // id do binding principal (normalmente o nó pai) — base dos filhos
+    var dimIdx2 = parseInt(dk2.replace("dimensions_", ""), 10);
 
-        var dim0ForKey = rowData["dimensions_0"] || {};
-        var rowKey0 = dim0ForKey.id || String(ri);
-        var localSelection = self2._localSelections && self2._localSelections[rowKey0] ? self2._localSelections[rowKey0][dk2] : null;
-
-        var cLbl = cData.label || cData.id || "";
-        var cId  = cData.id || "";
-        // ID original do binding (para highlight correto ao abrir dropdown)
-        var bindingId = (rowData[dk2] || {}).id || "";
-
-        var nodeId = bindingId; // id do binding principal (normalmente o nó pai) — base dos filhos
-        var dimIdx2 = parseInt(dk2.replace("dimensions_", ""), 10);
-
-        // Valor gravado: setRowValues (script) ou valuesBinding (Builder)
-        var rowValue = dk2 !== "dimensions_0" ? self2._getRowValue(rowData, dimIdx2) : null;
-        if (rowValue) {
-          cId = rowValue.id;
-          bindingId = rowValue.id;
-          cLbl = rowValue.label;
-        }
-
-        // Seleção já salva (aguardando o modelo) e seleção local pendente têm prioridade
-        var savedSelection = self2._savedSelections && self2._savedSelections[rowKey0] ? self2._savedSelections[rowKey0][dk2] : null;
-        var shownSelection = localSelection || savedSelection;
-        if (shownSelection) {
-          cData = shownSelection;
-          cLbl = cData.label || cData.id || "";
-          cId = cData.id || "";
-          // Preserva bindingId original — necessário para localizar children/opts
-        }
-
-        if (!cLbl && cId) {
-          var idClean = cId.match(/\.&\[([^\]]+)\]$/);
-          if (idClean) { cLbl = idClean[1]; }
-        }
-
-        var isDrop = di2 !== 0 && self2._isDropdownDimension(dk2, dim2.id);
-        var opts = isDrop ? self2._resolveDropdownOptions(dk2, [cId, bindingId, nodeId], childrenByParent) : [];
-        var hasRowValueMap = dk2 !== "dimensions_0" && self2._getRowValuesString(rowKey0) !== "";
-
-        if (self2._isExplicitDropdownMode()) {
-          // Modo explícito (painel): a dimensão marcada é dropdown em toda linha de dados.
-          // Célula ainda no nó pai, sem valor gravado nem seleção → membro padrão ("NÃO APLICAVEL"),
-          // ou "Selecionar..." se ele não existir nas opções
-          // (folha numa linha sem valor também não é valor gravado)
-          if (isDrop && !rowValue && !shownSelection && (!cId || !self2._rowHasData(rowData) || self2._isNodeId(dk2, cId, childrenByParent))) {
-            // Mesma busca usada no endereço (_buildRowAddrObj): tela e gravação sempre iguais
-            var defMember = self2._getDefaultMember(dk2, [nodeId], null);
-            cLbl = defMember ? defMember.label : "";
-            if (defMember) { cId = defMember.value; }
-          }
-        } else {
-          // Modo legado: dropdown só onde há filhos ou valor gravado
-          var cellHasChildren = self2._isNodeId(dk2, cId, childrenByParent) || self2._isNodeId(dk2, bindingId, childrenByParent)
-            || self2._isNodeId(dk2, nodeId, childrenByParent);
-          if (isDrop && !cellHasChildren && !hasRowValueMap) { isDrop = false; }
-          if (isDrop && (!opts || opts.length === 0) && !hasRowValueMap) { isDrop = false; }
-        }
-
-        if (isDrop) {
-          self2._buildDropdownCell(td, ri, dk2, cLbl, bindingId || cId, opts);
-        } else {
-          // dimensions_0 — plain cell WITH right-click context menu
-          var sp = document.createElement("span");
-          sp.className = "cell-plain";
-          sp.textContent = cLbl;
-          // Conta com mais de uma combinação gravada (valor ≠ 0): só uma aparece aqui
-          var multiCombo = di2 === 0 ? (self2._multiComboAccounts[cId] || 0) : 0;
-          if (multiCombo) {
-            var badge = document.createElement("span");
-            badge.className = "dt-multi-combo";
-            badge.textContent = "⚠";
-            badge.title = "Esta conta tem " + multiCombo + " combinações de dimensões com valor gravado; só uma aparece na tabela. Verifique e zere as demais.";
-            sp.appendChild(badge);
-          }
-          sp.style.cursor    = "context-menu";
-          sp.style.textAlign = self2._cellAlign || "left";
-          sp.title = "Clique direito para opções";
-
-          // Capture values at construction time via closure
-          (function(spanEl, rowIdx, dimKey, mId, mLabel, dimRealId) {
-            spanEl.addEventListener("contextmenu", function(e) {
-              e.preventDefault();
-              e.stopPropagation();
-              self2._closeDropdown();
-              self2._openCtxMenu(e, rowIdx, dimKey, mId, mLabel, dimRealId, spanEl);
-            });
-          })(sp, ri, dk2, cId, cLbl, dim2.id || dk2);
-
-          td.appendChild(sp);
-        }
-        tr.appendChild(td);
-      }
-
-      // Células de medida. O endereço da linha é o mesmo para todas as medidas: calculado uma vez
-      var visualAddrStr = self2._buildRowAddrStr(ri, null, true);
-      for (var mi2 = 0; mi2 < measureKeys.length; mi2++) {
-        var mk2  = measureKeys[mi2];
-        var tdm  = document.createElement("td");
-        tdm.className = "dt-mcell";
-        tdm.setAttribute("data-row-index", ri);
-        tdm.setAttribute("data-measure-key", mk2);
-        var measureRowKey = self2._createRowKey(visualAddrStr, measureIds[mi2]);
-        var mvVal = self2._formatMeasureCell(rowData[mk2]);
-        if (self2._originalData[measureRowKey] === undefined) { self2._originalData[measureRowKey] = mvVal; }
-        if (self2._localData[measureRowKey]) { mvVal = self2._localData[measureRowKey].value; }
-        var input = document.createElement("input");
-        input.type = "text";
-        input.value = mvVal;
-        input.className = "dt-measure-input"; // hover/foco pelo CSS; fundo do foco = cor de edição do painel
-        input.addEventListener("keydown", function(e) {
-          // Delete com várias células selecionadas: dispara o evento e não apaga o input focado
-          if (e.key === "Delete" && self2._selectedCells.length > 1) {
-            e.preventDefault();
-            self2._dispatchCellsDelete();
-            return;
-          }
-          self2._handleArrowNavigation(e, e.target);
-        });
-
-        (function(inputEl, rowIdx, measureKey, measureId) {
-          inputEl.addEventListener("change", function() { self2._onMeasureChange(inputEl, rowIdx, measureKey, measureId); });
-        })(input, ri, mk2, measureIds[mi2]);
-
-        tdm.appendChild(input);
-        tr.appendChild(tdm);
-      }
-
-      // Gravação que falhou no último save: linha destacada até salvar de novo
-      if (self2._failedRows && self2._failedRows[firstDimCell.id || String(ri)]) { tr.classList.add("dt-row-failed"); }
-      // Bloqueio por regra de negócio (CLIENTE → 0; tudo NÃO APLICÁVEL → sem valores)
-      self2._applyRowLock(ri, tr);
-
-      tbody.appendChild(tr);
-    };
-
-    for (var ri2 = 0; ri2 < renderList.length; ri2++) {
-      var item = renderList[ri2];
-      if (item.type === "header") {
-        var trH = document.createElement("tr");
-        var tdH = document.createElement("td");
-        tdH.colSpan = totalCols;
-        tdH.className = "dt-group-cell";
-        trH.classList.add("dt-group-header");
-        tdH.textContent = item.label;
-        trH.appendChild(tdH);
-        tbody.appendChild(trH);
-      } else if (item.type === "subheader") {
-        var trSH = document.createElement("tr");
-        var tdSH = document.createElement("td");
-        tdSH.colSpan = totalCols;
-        tdSH.className = "dt-subgroup-cell";
-        trSH.classList.add("dt-subheader");
-        tdSH.textContent = item.label;
-        trSH.appendChild(tdSH);
-        tbody.appendChild(trSH);
-      } else if (item.type === "subgroupSelect") {
-        self2._renderSubgroupSelect(item, renderRow, bestRowByDim0);
-      } else {
-        renderRow(item.rowIndex);
-      }
+    // Valor gravado: setRowValues (script) ou valuesBinding (Builder)
+    var rowValue = dk2 !== "dimensions_0" ? this._getRowValue(rowData, dimIdx2) : null;
+    if (rowValue) {
+      cId = rowValue.id;
+      bindingId = rowValue.id;
+      cLbl = rowValue.label;
     }
+
+    // Seleção já salva (aguardando o modelo) e seleção local pendente têm prioridade
+    var savedSelection = this._savedSelections && this._savedSelections[rowKey0] ? this._savedSelections[rowKey0][dk2] : null;
+    var shownSelection = localSelection || savedSelection;
+    if (shownSelection) {
+      cData = shownSelection;
+      cLbl = cData.label || cData.id || "";
+      cId = cData.id || "";
+      // Preserva bindingId original — necessário para localizar children/opts
+    }
+
+    if (!cLbl && cId) {
+      var idClean = cId.match(/\.&\[([^\]]+)\]$/);
+      if (idClean) { cLbl = idClean[1]; }
+    }
+
+    var isDrop = di2 !== 0 && this._isDropdownDimension(dk2, dim2.id);
+    var opts = isDrop ? this._resolveDropdownOptions(dk2, [cId, bindingId, nodeId], childrenByParent) : [];
+    var hasRowValueMap = dk2 !== "dimensions_0" && this._getRowValuesString(rowKey0) !== "";
+
+    if (this._isExplicitDropdownMode()) {
+      // Modo explícito (painel): a dimensão marcada é dropdown em toda linha de dados.
+      // Célula ainda no nó pai, sem valor gravado nem seleção → membro padrão ("NÃO APLICAVEL"),
+      // ou "Selecionar..." se ele não existir nas opções
+      // (folha numa linha sem valor também não é valor gravado)
+      if (isDrop && !rowValue && !shownSelection && (!cId || !this._rowHasData(rowData) || this._isNodeId(dk2, cId, childrenByParent))) {
+        // Mesma busca usada no endereço (_buildRowAddrObj): tela e gravação sempre iguais
+        var defMember = this._getDefaultMember(dk2, [nodeId], null);
+        cLbl = defMember ? defMember.label : "";
+        if (defMember) { cId = defMember.value; }
+      }
+    } else {
+      // Modo legado: dropdown só onde há filhos ou valor gravado
+      var cellHasChildren = this._isNodeId(dk2, cId, childrenByParent) || this._isNodeId(dk2, bindingId, childrenByParent)
+        || this._isNodeId(dk2, nodeId, childrenByParent);
+      if (isDrop && !cellHasChildren && !hasRowValueMap) { isDrop = false; }
+      if (isDrop && (!opts || opts.length === 0) && !hasRowValueMap) { isDrop = false; }
+    }
+
+    if (isDrop) {
+      this._buildDropdownCell(td, ri, dk2, cLbl, bindingId || cId, opts);
+    } else {
+      // dimensions_0 — plain cell WITH right-click context menu
+      var sp = document.createElement("span");
+      sp.className = "cell-plain";
+      sp.textContent = cLbl;
+      // Conta com mais de uma combinação gravada (valor ≠ 0): só uma aparece aqui
+      var multiCombo = di2 === 0 ? (this._multiComboAccounts[cId] || 0) : 0;
+      if (multiCombo) {
+        var badge = document.createElement("span");
+        badge.className = "dt-multi-combo";
+        badge.textContent = "⚠";
+        badge.title = "Esta conta tem " + multiCombo + " combinações de dimensões com valor gravado; só uma aparece na tabela. Verifique e zere as demais.";
+        sp.appendChild(badge);
+      }
+      sp.style.cursor    = "context-menu";
+      sp.style.textAlign = this._cellAlign || "left";
+      sp.title = "Clique direito para opções";
+
+      // Capture values at construction time via closure
+      (function(spanEl, rowIdx, dimKey, mId, mLabel, dimRealId) {
+        spanEl.addEventListener("contextmenu", function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          self2._closeDropdown();
+          self2._openCtxMenu(e, rowIdx, dimKey, mId, mLabel, dimRealId, spanEl);
+        });
+      })(sp, ri, dk2, cId, cLbl, dim2.id || dk2);
+
+      td.appendChild(sp);
+    }
+    return td;
+  }
+
+  // Célula de uma medida: input com o valor do binding ou o valor editado (pendente)
+  _renderMeasureCell(ri, mk2, measureId, visualAddrStr) {
+    var self2 = this;
+    var rowData = this._data[ri];
+    var tdm  = document.createElement("td");
+    tdm.className = "dt-mcell";
+    tdm.setAttribute("data-row-index", ri);
+    tdm.setAttribute("data-measure-key", mk2);
+    var measureRowKey = this._createRowKey(visualAddrStr, measureId);
+    var mvVal = this._formatMeasureCell(rowData[mk2]);
+    if (this._originalData[measureRowKey] === undefined) { this._originalData[measureRowKey] = mvVal; }
+    if (this._localData[measureRowKey]) { mvVal = this._localData[measureRowKey].value; }
+    var input = document.createElement("input");
+    input.type = "text";
+    input.value = mvVal;
+    input.className = "dt-measure-input"; // hover/foco pelo CSS; fundo do foco = cor de edição do painel
+    input.addEventListener("keydown", function(e) {
+      // Delete com várias células selecionadas: dispara o evento e não apaga o input focado
+      if (e.key === "Delete" && self2._selectedCells.length > 1) {
+        e.preventDefault();
+        self2._dispatchCellsDelete();
+        return;
+      }
+      self2._handleArrowNavigation(e, e.target);
+    });
+
+    input.addEventListener("change", function() { self2._onMeasureChange(input, ri, mk2, measureId); });
+
+    tdm.appendChild(input);
+    return tdm;
   }
 
   // Linha única do subgrupo de netos: a coluna da conta vira dropdown dos filhos e o restante
@@ -3237,7 +3274,6 @@ class DropdownTableWidget extends HTMLElement {
 
   // Edição de uma célula de medida: registra a alteração pendente e avisa o SAC
   _onMeasureChange(inputEl, rowIdx, measureKey, measureId) {
-    var self = this;
     var rawInputValue = inputEl.value;
     var newVal = this._parseLocaleNumber(rawInputValue);
     if (isNaN(newVal)) { newVal = 0; }
@@ -3386,7 +3422,6 @@ class DropdownTableWidget extends HTMLElement {
     var filteredOptions = [];
     for (var fi = 0; fi < options.length; fi++) {
       var opt = options[fi];
-      var val = (opt.value || "").toLowerCase();
       if (this._cleanMemberId(opt.value).toUpperCase() === "ROOT") { continue; }
       filteredOptions.push(opt);
     }

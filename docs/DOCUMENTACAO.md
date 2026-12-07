@@ -1,6 +1,7 @@
 # Documentação do Projeto — Dropdown Table Widget (SAP Analytics Cloud)
 
-> Versão documentada: **v2.15.0** (tag `v2.15.0`).
+> Versão documentada: **v2.16.1** (tag `v2.16.1`). A v2.16.1 tem o mesmo comportamento da v2.16.0; muda só a organização do código (Fase 3: `src/widget/` + build).
+> Fonte única: este `.md`. O `.pdf` e o `.docx` são gerados por `node tools/build-docs.js` — não edite os dois à mão.
 > Base: código real do repositório (`dropdown-table-widget-v2.js`, `style-panel.js`, `dropdowntable.json`, `tools/`, `test/`) e `README.md`.
 > As referências de linha (`#Lnnn`) valem para a v2.15.0 e mudam com o tempo: procure sempre pelo **nome da função**.
 
@@ -28,7 +29,7 @@
 | **Principais regras** | Membro padrão **NÃO APLICAVEL** em células sem valor; Responsabilidade **SAPORE** e **CLIENTE** liberam as medidas com os valores da base NÃO APLICÁVEL (desde a v2.16.0; antes CLIENTE gravava 0); **contas bloqueadas** no painel travam as medidas; todas as dimensões em NÃO APLICÁVEL bloqueiam as medidas; trocar a combinação **move** o valor (zera a antiga); célula apagada grava **0**; falhas continuam pendentes; troca de contexto descarta pendências com aviso; exclusão de conta com valor é bloqueada. |
 | **Pontos críticos** | A gravação depende de uma **Tabela de planejamento na story** filtrada no mesmo contexto do widget; IDs e hierarquias das dimensões (`writeHierarchies`); nomes `RESPONSABILIDADE`/`CLIENTE` e `NÃO APLICAVEL` como regras padrão; integridade (hash) do JSON na publicação; formato de endereço com separadores `\|~\|`, `\|\|\|`, `§`, `###`. |
 | **Dependências** | SAC (API de Custom Widget, bindings, `getMembers`), API de planejamento da Tabela (`setUserInput`, `submitData`) e do modelo (`createMembers`, `deleteMembers`) nos scripts da story. Hospedagem dos arquivos: jsDelivr (tag fixa) ou pacote JSON + zip hospedado no próprio SAC. |
-| **Status** | v2.16.0 em desenvolvimento: CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 98 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
+| **Status** | v2.16.1 na `main` (tag `v2.16.1`): mesma funcionalidade da v2.16.0, com o código em `src/widget/`. Funcionalidades da v2.16.0: CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 98 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
 
 ---
 
@@ -75,17 +76,18 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 
 | Arquivo | Papel | Observação |
 |---|---|---|
-| `dropdown-table-widget-v2.js` | Widget principal (Web Component `dropdowntable-widget`). | ~3.350 linhas. Contém CSS, HTML do template, regras e renderização. |
+| `src/widget/*.js` | Código do widget em 19 partes por assunto (template/CSS, binding, regras, gravação, render, modais...). | **Fonte do widget: edite aqui.** Cada parte é JavaScript válido sozinha. |
+| `tools/build-widget.js` | Junta `src/widget/` em `dropdown-table-widget-v2.js` (`npm run build`; `--check` no CI). | Concatena em ordem alfabética e descarta as linhas `// build:remove-line`. |
+| `dropdown-table-widget-v2.js` | Widget principal (Web Component `dropdowntable-widget`), **gerado** pelo build. | ~3.690 linhas. É o arquivo publicado no SAC; não editar à mão. |
 | `style-panel.js` | Painel de estilo/configuração (Web Component `dropdowntable-styling`). | Publica `styleConfig` e propriedades de cor. |
 | `dropdowntable.json` | Contrato do widget de **produção** (propriedades, métodos, eventos, bindings, URLs e hashes). | Importado no SAC. |
 | `dropdowntable-dev.json` | Contrato do widget **DEV** (`id: dropdowntable_dev`, tags `-dev`). | Gerado por `tools/release-dev.js`. |
-| `releases/dropdowntable-v2.11.25.json` | Contrato da versão anterior (rollback), apontando para jsDelivr na tag `v2.11.25`. | — |
-| `releases/dropdowntable-v2.14.0.json` | Contrato de produção v2.14.0 (rollback). | — |
-| `releases/dropdowntable-v2.15.0.json` | Contrato de produção v2.15.0 (jsDelivr). Para hospedar no SAC: `node tools/release-sac.js v2.15.0` (JSON + zip em `dist/`). | — |
+| `releases/sac/dropdowntable-vX.Y.Z.json` + `.zip` | Pacotes de **produção** hospedados no SAC (o que é importado hoje), um par por versão desde a v2.14.0. | Versionados no git: são o rollback. Gerados por `tools/release-sac.js vX.Y.Z`. |
+| `releases/jsdelivr/dropdowntable-vX.Y.Z.json` | Contratos antigos apontando para o jsDelivr (v2.11.25, v2.14.0, v2.15.0). | Só para rollback de stories que ainda usem o jsDelivr. |
 | `tools/lib.js` | Funções comuns de release (git, hash SRI, URL do CDN, conferência). | — |
 | `tools/release-dev.js` | Gera o JSON DEV apontando para o commit atual (jsDelivr). | — |
 | `tools/release-prod.js` | Gera o JSON de produção apontando para uma tag (jsDelivr). | — |
-| `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Presente na pasta; **ainda não versionado** no momento desta documentação. Saída em `dist/` (ignorada pelo git). |
+| `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Produção (tag) sai em `releases/sac/` (versionado); DEV (`--dev`) sai em `dist/` (ignorada pelo git). |
 | `test/server.js` | Servidor local de testes (porta 5180). | — |
 | `test/harness.html` | 98 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
 | `tools/run-tests.js` | Sobe o servidor de testes e roda o harness num Chrome/Edge headless; sai com erro se algum teste falhar. | Usado pelo CI (`.github/workflows/tests.yml`). |
@@ -794,7 +796,7 @@ Destino: modelo de planejamento → SAC atualiza os bindings → widget redesenh
 |---|---|---|---|
 | `release-dev.js [--check]` | Último commit que alterou widget/painel | `dropdowntable-dev.json` (jsDelivr `@<sha>`, `?tag=...-dev`, hash) | Exige widget e painel commitados (`assertCommitted`). |
 | `release-prod.js <tag> [--check]` | Tag git | `dropdowntable.json` (jsDelivr `@<tag>`, hash) | URLs imutáveis por tag. |
-| `release-sac.js <ref> [--dev]` | Ref git | `dist/dropdowntable-<ref>[-dev].json` + `.zip` | URLs relativas (`/arquivo.js`) para hospedar no SAC. No `--dev`, troca a tag padrão dentro dos arquivos (URL hospedada não aceita `?tag=`). |
+| `release-sac.js <ref> [--dev]` | Ref git | `releases/sac/dropdowntable-<tag>.json` + `.zip` (produção) ou `dist/dropdowntable-<ref>-dev.json` + `.zip` (DEV) | URLs relativas (`/arquivo.js`) para hospedar no SAC. No `--dev`, troca a tag padrão dentro dos arquivos (URL hospedada não aceita `?tag=`). |
 | `lib.js` | — | `sriOf` (hash do arquivo **como está no git**), `cdnUrl`, `verifyUrl` (baixa e compara o hash) | Usa `git show` porque `core.autocrlf=true` alteraria os bytes locais. |
 
 ### 7.5 Testes — `test/`
@@ -1480,7 +1482,7 @@ flowchart TD
     LIB --> RS["release-sac.js"]
     RD --> JSONDEV["dropdowntable-dev.json"]
     RP --> JSON
-    RS --> DIST["dist/*.json + *.zip"]
+    RS --> DIST["releases/sac/ (produção) · dist/ (DEV)"]
     GIT["git (tags, git show)"] --> LIB
     SRV["test/server.js"] --> HAR["test/harness.html"]
     MOCK["test/mock-binding.js"] --> HAR
@@ -1580,6 +1582,8 @@ flowchart TD
 
 ### Como realizar manutenção
 
+> O código fica em `src/widget/` (uma parte por assunto). Depois de editar: `npm run build` → `npm test` → commit das partes **e** do `dropdown-table-widget-v2.js` gerado.
+
 | Preciso... | Onde procurar | Observação |
 |---|---|---|
 | Alterar uma regra de gravação | `_buildWriteList`, `_registerDropdownMove`, `_isNoValueAddress` | Atualizar testes H, I, J. |
@@ -1603,7 +1607,7 @@ flowchart TD
 1. Branch → alteração → `node test/server.js` → harness 100% verde + `coexist.html`.
 2. **DEV:** commit → `node tools/release-dev.js` → commit do JSON DEV → push → `--check` → importar no SAC (cópia da story). Alternativa hospedada no SAC: `node tools/release-sac.js <ref> --dev` → importar JSON + zip.
 3. **Produção:** merge na `main` → `git tag vX.Y.Z` → push da tag → `node tools/release-prod.js vX.Y.Z --check` (ou `release-sac.js vX.Y.Z`) → importar no SAC.
-4. **Rollback:** reimportar o JSON (e zip, se hospedado) da versão anterior (`releases/`).
+4. **Rollback:** reimportar o JSON + zip da versão anterior (`releases/sac/`; `releases/jsdelivr/` para stories antigas no jsDelivr).
 
 ---
 

@@ -4,7 +4,8 @@ Custom widget de planejamento: tabela com medidas editáveis e dimensões escolh
 
 | Arquivo | Papel |
 |---|---|
-| `dropdown-table-widget-v2.js` | Widget (tag `dropdowntable-widget`) |
+| `src/widget/` | Código do widget, em partes por assunto (**edite aqui**) |
+| `dropdown-table-widget-v2.js` | Widget (tag `dropdowntable-widget`), **gerado** a partir de `src/widget/` por `npm run build` — é o arquivo que vai para o SAC |
 | `style-panel.js` | Painel de estilo/configuração (tag `dropdowntable-styling`) |
 | `dropdowntable.json` | Contribution de **produção** |
 | `dropdowntable-dev.json` | Contribution **DEV** (id `dropdowntable_dev`, tags `-dev`), gerado por script |
@@ -123,11 +124,37 @@ Padrão **SAP Horizon (Fiori), densidade compacta**: fonte 72, cabeçalho branco
 
 ## Desenvolvimento
 
+O widget é editado em `src/widget/` e montado num arquivo só (o SAC exige um `.js`):
+
+| Parte (`src/widget/`) | Conteúdo |
+|---|---|
+| `00-abertura`, `01-tag`, `99-fechamento` | Cabeçalho, IIFE e tag do custom element |
+| `02-template`, `03-css-vars` | CSS + HTML do template e variáveis CSS do `styleConfig` |
+| `10-classe-base` | Construtor, overlay de carregamento, ciclo de vida do SAC |
+| `11-binding` | Leitura dos bindings |
+| `12-dropdowns-opcoes` | Opções dos dropdowns, membro padrão, `getMembers`, diagnóstico |
+| `13-propriedades` | Propriedades do SAC e `applyStyleConfig` |
+| `14-gravacao` | Lista de gravação (`_buildWriteList`, `getWrite*`) |
+| `15-regras-liberacao` | Base NÃO APLICÁVEL, liberação, CLIENTE, bloqueios |
+| `16-metodos-publicos` | Métodos chamados pelos scripts da story |
+| `17-selecao-celulas` | Seleção de células e teclado |
+| `18-menu-e-modais` | Menu de contexto, adicionar e excluir membro |
+| `19-salvar-e-estilos` | Botão Salvar e estilos dinâmicos |
+| `20-render` | `_render` e as funções de linha/célula |
+| `21-celula-dropdown` | Célula de dropdown (abrir, buscar, fechar) |
+| `22-troca-valor` | Troca de valor no dropdown (`_selectValue`, movimentação) |
+| `90-registro` | `customElements.define` |
+
+As linhas terminadas em `// build:remove-line` só existem para cada parte ser JavaScript válido sozinha; o build as descarta.
+
 ```bash
+npm run build       # monta dropdown-table-widget-v2.js a partir de src/widget/ (rode antes de testar e commitar)
 npm test            # roda o harness num Chrome/Edge headless (CHROME_PATH para outro navegador)
+npm run lint        # ESLint só com regras de erro (variável não declarada, chave duplicada...)
+node tools/build-docs.js   # gera docs/DOCUMENTACAO.pdf e .docx a partir do .md (fonte única)
 node test/server.js # mesmos testes no navegador, com a tabela visível
 ```
-- O **GitHub Actions** (`.github/workflows/tests.yml`) roda `npm test` a cada push e pull request. Rode `npm test` antes de criar a tag de versão.
+- O **GitHub Actions** (`.github/workflows/tests.yml`) confere se `dropdown-table-widget-v2.js` está em dia com `src/widget/` (`node tools/build-widget.js --check`) e roda o ESLint e o `npm test` a cada push e pull request. Rode `npm test` antes de criar a tag de versão.
 - `http://127.0.0.1:5180/` roda os testes automáticos (modo explícito, getMembers, legado, save sem reenvio, regras de negócio, netos, regressões da revisão).
 - `http://127.0.0.1:5180/coexist.html` carrega PROD (branch `main`) + DEV na mesma página.
 
@@ -153,6 +180,6 @@ A partir daí, merges na `main` não afetam a produção.
 
 1. Pull Request da branch → merge na `main`.
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`
-3. `node tools/release-prod.js vX.Y.Z --check` → commit do `dropdowntable.json` na `main` (jsDelivr), **ou** `node tools/release-sac.js vX.Y.Z` → JSON + zip em `dist/` para hospedar no próprio SAC (Criar widget a partir de arquivo).
+3. `node tools/release-prod.js vX.Y.Z --check` → commit do `dropdowntable.json` na `main` (jsDelivr), **ou** `node tools/release-sac.js vX.Y.Z` → JSON + zip em `releases/sac/` para hospedar no próprio SAC (Criar widget a partir de arquivo). Commitar o par gerado: é o rollback da versão.
 4. No SAC: importar `dropdowntable.json` e validar a story de produção.
-5. **Rollback**: reimportar o `dropdowntable.json` da versão anterior (ex: `git show v2.11.25:dropdowntable.json`). As URLs ficam fixas no tag, então a versão antiga continua publicada.
+5. **Rollback**: reimportar o JSON + zip da versão anterior em `releases/sac/` (hospedado no SAC) ou o `dropdowntable.json` da tag anterior (jsDelivr, ex: `git show v2.11.25:dropdowntable.json`). As URLs ficam fixas no tag, então a versão antiga continua publicada.
