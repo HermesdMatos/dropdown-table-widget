@@ -35,6 +35,10 @@
 <div class="widget-box"><dropdowntable-widget id="wI" style="display:block;width:900px;height:240px"></dropdowntable-widget></div>
 <h2>J — Responsabilidade CLIENTE com QTDE e CUSTO</h2>
 <div class="widget-box"><dropdowntable-widget id="wJ" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
+<div class="widget-box"><dropdowntable-widget id="wJ2" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
+<h2>Q — contas bloqueadas no painel (só as medidas)</h2>
+<div class="widget-box"><dropdowntable-widget id="wQ" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
+<div class="widget-box"><dropdowntable-widget id="wQ2" style="display:block;width:900px;height:220px"></dropdowntable-widget></div>
 <h2>K — visual SAP Horizon (compacto) e cores do painel</h2>
 <div class="widget-box"><dropdowntable-widget id="wK" style="display:block;width:900px;height:200px"></dropdowntable-widget></div>
 <h2>L — adicionar/excluir membro (validação e bloqueio no widget)</h2>
@@ -298,26 +302,78 @@
     check("I9 troca de contexto com pendências: aviso de descarte", iNotice.textContent.indexOf("descartada") !== -1 && I._pendingChanges.length === 0, iNotice.textContent);
 
     // ── J ─────────────────────────────────────────────────────────
-    // CLIENTE: regra padrão (sem painel), ID ≠ descrição, todas as medidas vão a 0
+    // CLIENTE (v2.16.0): sem painel, fica editável como SAPORE e move os valores; com
+    // "Membros que gravam 0" preenchido no painel, volta ao comportamento antigo (trava e grava 0)
+    function jWrites(w, R) {
+      var n = w.getWriteCount(), out = [];
+      for (var k = 0; k < n; k++) {
+        var resp = "";
+        for (var d = 0; d < w.getWriteDimensionCount(k); d++) {
+          if (w.getWriteDimensionId(k, d) === "RESPONSABILIDADE") { resp = w.getWriteMemberId(k, d); }
+        }
+        out.push(resp.replace(R, "") + ":" + w.getWriteMeasureId(k) + "=" + w.getWriteValue(k));
+      }
+      return out;
+    }
+    function jInputsOf(w) {
+      return Array.prototype.map.call(w.shadowRoot.querySelectorAll('tr[data-row-index="2"] input'), function(i) { return i.value + (i.disabled ? "(trav)" : ""); });
+    }
     var J = document.getElementById("wJ");
     var jS = M.twoMeasuresScenario();
     setup(J, { mainBinding: jS.binding, dataBindings: jS.dataBindings });
     await tick(80);
     pick(J, 2, 1, "CLIENTE");
-    var jInputs = J.shadowRoot.querySelectorAll('tr[data-row-index="2"] input');
-    check("J1 CLIENTE (sem configurar painel): QTDE e CUSTO travados mostrando 0",
-      jInputs.length === 2 && jInputs[0].disabled && jInputs[1].disabled && jInputs[0].value === "0" && jInputs[1].value === "0",
-      Array.prototype.map.call(jInputs, function(i) { return i.value + (i.disabled ? "(trav)" : ""); }));
-    var jN = J.getWriteCount(), jW = [];
-    for (var jk = 0; jk < jN; jk++) {
-      var jResp = "";
-      for (var jd = 0; jd < J.getWriteDimensionCount(jk); jd++) {
-        if (J.getWriteDimensionId(jk, jd) === "RESPONSABILIDADE") { jResp = J.getWriteMemberId(jk, jd); }
-      }
-      jW.push(jResp.replace(jS.R, "") + ":" + J.getWriteMeasureId(jk) + "=" + J.getWriteValue(jk));
-    }
-    check("J2 grava 0 em QTDE e CUSTO no CLIENTE e zera só a QTDE que existia em Ana",
-      jW.length === 3 && jW.indexOf("[CLI]:QTDE=0") !== -1 && jW.indexOf("[CLI]:CUSTO=0") !== -1 && jW.indexOf("[ANA]:QTDE=0") !== -1, jW);
+    var jIn = jInputsOf(J);
+    check("J1 CLIENTE (sem configurar painel): medidas editáveis com o valor da linha", jIn.join("|") === "2|", jIn);
+    var jW = jWrites(J, jS.R);
+    check("J2 CLIENTE move a QTDE de Ana para CLIENTE (zera Ana), igual a SAPORE",
+      jW.length === 2 && jW.indexOf("[CLI]:QTDE=2") !== -1 && jW.indexOf("[ANA]:QTDE=0") !== -1, jW);
+
+    var J2 = document.getElementById("wJ2");
+    var jS2 = M.twoMeasuresScenario();
+    setup(J2, { mainBinding: jS2.binding, dataBindings: jS2.dataBindings, styleConfig: { noValueMembers: "RESPONSABILIDADE=CLIENTE" } });
+    await tick(80);
+    pick(J2, 2, 1, "CLIENTE");
+    var j3In = jInputsOf(J2);
+    var j3W = jWrites(J2, jS2.R);
+    check("J3 'Membros que gravam 0' = CLIENTE no painel: trava mostrando 0 e grava 0 (regra antiga)",
+      j3In.join("|") === "0(trav)|0(trav)" && j3W.length === 3 && j3W.indexOf("[CLI]:QTDE=0") !== -1 && j3W.indexOf("[CLI]:CUSTO=0") !== -1 && j3W.indexOf("[ANA]:QTDE=0") !== -1,
+      { inputs: j3In, writes: j3W });
+
+    // ── Q ─────────────────────────────────────────────────────────
+    // Contas bloqueadas (painel): medidas travadas mostrando o valor, dropdowns livres, sem herança
+    var Q = document.getElementById("wQ");
+    var qS = M.twoMeasuresScenario();
+    setup(Q, { mainBinding: qS.binding, dataBindings: qS.dataBindings });
+    await tick(80);
+    var qAcc = JSON.parse(Q._props.availableAccounts || "[]");
+    var qRowId = (qS.binding.data[2]["dimensions_0"] || {}).id;
+    var qCleanId = Q._cleanMemberId(qRowId);
+    check("Q1 availableAccounts publicado para o painel (IDs limpos, com descrição)",
+      qAcc.length > 0 && qAcc.some(function(a) { return a.id === qCleanId && !!a.label; }), qAcc);
+    Q.styleConfig = JSON.stringify({ lockedAccounts: [qCleanId] });
+    await tick();
+    var qIn = jInputsOf(Q);
+    check("Q2 conta bloqueada: medidas travadas mostrando o valor atual", qIn.join("|") === "2(trav)|(trav)", qIn);
+    var qDd = dropdown(Q, 2, 1);
+    check("Q3 conta bloqueada: dropdown continua editável", !!qDd && !qDd.classList.contains("dt-dd-locked"), qDd && qDd.className);
+    Q.styleConfig = JSON.stringify({ lockedAccounts: [] });
+    await tick();
+    check("Q4 desmarcar a conta libera as medidas com o valor", jInputsOf(Q).join("|") === "2|", jInputsOf(Q));
+
+    var Q2 = document.getElementById("wQ2");
+    // FINANCEIRO > SEGUROS (linha 1) e FINANCEIRO > MÁQUINA DE CARTÃO > máquinas (netos)
+    setup(Q2, { mainBinding: M.grandchildrenScenario(), styleConfig: { dropdownDimensions: ["PERIODICIDADE", "RESPONSAVEL"], lockedAccounts: ["FIN"] } });
+    await tick(80);
+    var qSeg = Q2.shadowRoot.querySelectorAll('tr[data-row-index="1"] td.dt-mcell input');
+    check("Q5 bloquear o grupo (FINANCEIRO) não bloqueia a subconta SEGUROS",
+      qSeg.length === 1 && !qSeg[0].disabled, qSeg.length && qSeg[0].disabled);
+    Q2.styleConfig = JSON.stringify({ lockedAccounts: ["SEG", "M_SIM"] });
+    await tick();
+    qSeg = Q2.shadowRoot.querySelectorAll('tr[data-row-index="1"] td.dt-mcell input');
+    var qMaq = Q2.shadowRoot.querySelectorAll('tr[data-row-index="5"] td.dt-mcell input');
+    check("Q6 subconta e neto (linha do subgrupo) bloqueados individualmente",
+      qSeg.length === 1 && qSeg[0].disabled && qMaq.length === 1 && qMaq[0].disabled, { seg: qSeg.length && qSeg[0].disabled, maq: qMaq.length && qMaq[0].disabled });
 
     // ── K ─────────────────────────────────────────────────────────
     // Visual SAP Horizon (compacto) por padrão; cores do painel continuam prevalecendo
@@ -511,8 +567,8 @@
     var P2w = await pSetup("wP2", "base");
     pick(P2w, 1, 0, "CLIENTE");
     var p5 = pWrites(P2w);
-    check("P5 base → CLIENTE: travado em 0, grava 0 em CLIENTE e não mexe na base",
-      pVals(P2w, 1) === "0(trav)|0(trav)" && p5.join() === ["PERIODICIDADE=NA,RESPONSABILIDADE=CLI:CUSTO=0", "PERIODICIDADE=NA,RESPONSABILIDADE=CLI:QTDE=0"].join(),
+    check("P5 base → CLIENTE: libera com os valores da base (2/10), copia para CLIENTE e não mexe na base",
+      pVals(P2w, 1) === "2|10,00" && p5.join() === ["PERIODICIDADE=NA,RESPONSABILIDADE=CLI:CUSTO=10", "PERIODICIDADE=NA,RESPONSABILIDADE=CLI:QTDE=2"].join(),
       { vals: pVals(P2w, 1), writes: p5 });
 
     var P3w = await pSetup("wP3", "saved");
@@ -521,8 +577,8 @@
       { linha1: !!pRow(P3w, 1), resp: pRow(P3w, 2) && dropdown(P3w, 2, 0).textContent, vals: pRow(P3w, 2) && pVals(P3w, 2) });
     pick(P3w, 2, 0, "CLIENTE");
     var p6 = pWrites(P3w);
-    check("P6 SAPORE gravado → CLIENTE: zera SAPORE, CLIENTE = 0, base intacta",
-      p6.join() === ["PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:CUSTO=0", "PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:QTDE=0",
+    check("P6 SAPORE gravado → CLIENTE: move os valores para CLIENTE, zera SAPORE, base intacta",
+      p6.join() === ["PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:CUSTO=10", "PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:QTDE=2",
                      "PERIODICIDADE=MENSAL,RESPONSABILIDADE=SAP:CUSTO=0", "PERIODICIDADE=MENSAL,RESPONSABILIDADE=SAP:QTDE=0"].join(), p6);
 
     var P4w = await pSetup("wP4", "savedZero");

@@ -20,15 +20,15 @@
 
 | Item | Resumo |
 |---|---|
-| **Projeto** | Dropdown Table Widget (`id: dropdowntable`, versão 2.15.0) |
+| **Projeto** | Dropdown Table Widget (`id: dropdowntable`, versão 2.16.0) |
 | **Objetivo** | Permitir o planejamento de despesas por conta numa tabela em que as dimensões de cada linha (ex.: Periodicidade, Fonte da Informação, Responsabilidade) são escolhidas numa **lista suspensa**, como a validação de dados do Excel, e as medidas são digitadas na própria tabela. |
 | **Tecnologia** | Custom Widget do SAP Analytics Cloud (Web Component em JavaScript puro, Shadow DOM, sem bibliotecas). Painel de estilo próprio. Contrato SAC em JSON. Ferramentas de release e testes em Node.js. |
 | **Componentes principais** | 1) Widget `dropdown-table-widget-v2.js` (tabela, regras, lista de gravação). 2) Painel `style-panel.js` (cores, dropdowns, regras de gravação). 3) Contrato `dropdowntable.json` (propriedades, métodos, eventos, bindings). 4) Scripts da story (salvar, criar/excluir membro). 5) Ferramentas `tools/` e testes `test/`. |
 | **Fluxo resumido** | O SAC entrega os dados (bindings) → o widget monta as linhas (uma por conta), descobre o valor gravado de cada dimensão e as opções das listas → o usuário troca dimensões e digita valores → o widget registra alterações pendentes e aplica as regras → ao clicar em **Salvar**, o script da story pede ao widget a lista de gravação e chama `setUserInput` + `submitData` numa Tabela de planejamento → o widget limpa as pendências (ou mantém as que falharam). |
-| **Principais regras** | Membro padrão **NÃO APLICAVEL** em células sem valor; Responsabilidade **CLIENTE** grava 0 e trava as medidas; todas as dimensões em NÃO APLICÁVEL bloqueiam as medidas; trocar a combinação **move** o valor (zera a antiga); célula apagada grava **0**; falhas continuam pendentes; troca de contexto descarta pendências com aviso; exclusão de conta com valor é bloqueada. |
+| **Principais regras** | Membro padrão **NÃO APLICAVEL** em células sem valor; Responsabilidade **SAPORE** e **CLIENTE** liberam as medidas com os valores da base NÃO APLICÁVEL (desde a v2.16.0; antes CLIENTE gravava 0); **contas bloqueadas** no painel travam as medidas; todas as dimensões em NÃO APLICÁVEL bloqueiam as medidas; trocar a combinação **move** o valor (zera a antiga); célula apagada grava **0**; falhas continuam pendentes; troca de contexto descarta pendências com aviso; exclusão de conta com valor é bloqueada. |
 | **Pontos críticos** | A gravação depende de uma **Tabela de planejamento na story** filtrada no mesmo contexto do widget; IDs e hierarquias das dimensões (`writeHierarchies`); nomes `RESPONSABILIDADE`/`CLIENTE` e `NÃO APLICAVEL` como regras padrão; integridade (hash) do JSON na publicação; formato de endereço com separadores `\|~\|`, `\|\|\|`, `§`, `###`. |
 | **Dependências** | SAC (API de Custom Widget, bindings, `getMembers`), API de planejamento da Tabela (`setUserInput`, `submitData`) e do modelo (`createMembers`, `deleteMembers`) nos scripts da story. Hospedagem dos arquivos: jsDelivr (tag fixa) ou pacote JSON + zip hospedado no próprio SAC. |
-| **Status** | Em produção na v2.15.0 (inclui a base NÃO APLICÁVEL pré-definida, RN-29 a RN-32). 82 testes automáticos passando (harness no navegador), teste de convivência PROD + DEV e validação do usuário no SAC (DEV). |
+| **Status** | v2.16.0 em desenvolvimento: CLIENTE editável como SAPORE (RN-10/RN-31) e contas bloqueadas (RN-33). 89 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
 
 ---
 
@@ -87,12 +87,13 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 | `tools/release-prod.js` | Gera o JSON de produção apontando para uma tag (jsDelivr). | — |
 | `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Presente na pasta; **ainda não versionado** no momento desta documentação. Saída em `dist/` (ignorada pelo git). |
 | `test/server.js` | Servidor local de testes (porta 5180). | — |
-| `test/harness.html` | 82 testes automáticos no navegador. | — |
+| `test/harness.html` | 89 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
+| `tools/run-tests.js` | Sobe o servidor de testes e roda o harness num Chrome/Edge headless; sai com erro se algum teste falhar. | Usado pelo CI (`.github/workflows/tests.yml`). |
 | `test/mock-binding.js` | Simula os bindings e a DataSource do SAC. | Dados fictícios (C1, C2, Ana, Bruno, QTDE, CUSTO). |
 | `test/coexist.html` | Verifica PROD + DEV carregados na mesma página. | — |
 | `README.md` | Configuração, scripts da story e processo de release. | — |
 
-> Na pasta pai (`Documentos_CAP/files/`) existem `dropdown-table-widget.js`, `dropdowntable.json` (v2.5.2, apontando para GitHub Pages) e `style-panel.js`. São **versões antigas fora do repositório** e não fazem parte da solução atual.
+> As versões antigas que ficavam na pasta pai (`dropdown-table-widget.js`, `dropdowntable.json` v2.5.2 apontando para GitHub Pages, `style-panel.js` e um `teste.json` vazio) foram movidas para `Documentos_CAP/files/_legado/` e não fazem parte da solução atual.
 
 ---
 
@@ -770,9 +771,10 @@ Destino: modelo de planejamento → SAC atualiza os bindings → widget redesenh
 | `emptyDefaultLabel` | "Valor inicial (sem valor gravado)" | Membro padrão (padrão `NÃO APLICAVEL`; vazio = "Selecionar..."). |
 | `debugMode` | "Modo diagnóstico" | Logs `[DropdownTable]` no console e força `getMembers`. |
 | `writeHierarchies` | Textarea "Hierarquias" | `DIM=HIERARQUIA` por linha: troca a hierarquia do membro na gravação. |
-| `noValueMembers` | Textarea "Membros que gravam 0" | `DIM=MEMBRO1;MEMBRO2`. Vazio = `RESPONSABILIDADE=CLIENTE`. |
+| `noValueMembers` | Textarea "Membros que gravam 0" | `DIM=MEMBRO1;MEMBRO2`. Vazio = nenhum (padrão desde a v2.16.0; antes, vazio = `RESPONSABILIDADE=CLIENTE`). |
 | `deleteValue` | "Valor para apagar" | Valor gravado ao apagar/zerar (padrão `0`). |
-| `baseCopyMembers` | "Liberação e base NÃO APLICÁVEL" | `DIM=MEMBRO` (padrão `RESPONSABILIDADE=SAPORE`; vazio = regra desligada). Liga RN-29 a RN-32. |
+| `baseCopyMembers` | "Liberação e base NÃO APLICÁVEL" | `DIM=MEMBRO1;MEMBRO2` (padrão do painel `RESPONSABILIDADE=SAPORE;CLIENTE`; vazio = regra desligada). Liga RN-29 a RN-32. A dimensão (chave) é o que importa: qualquer membro diferente de NÃO APLICÁVEL libera e copia a base, exceto os de `noValueMembers`. |
+| `lockedAccounts` | Lista "Contas bloqueadas" (checkbox + busca) | IDs limpos das contas (1ª dimensão) com as medidas travadas (RN-33). A lista vem de `availableAccounts`, publicada pelo widget. |
 
 > `fontStyle` e `textDecoration` são aceitos por `applyStyleConfig`, mas o painel atual não os envia.
 
@@ -799,7 +801,8 @@ Destino: modelo de planejamento → SAC atualiza os bindings → widget redesenh
 - `node test/server.js` → `http://127.0.0.1:5180/` (harness) e `/coexist.html`.
 - O servidor serve os arquivos locais e, para o teste de convivência, a versão de produção da branch `main` (`git show main:...`).
 - `mock-binding.js` reproduz os formatos do SAC: células `{id, label, parentId, isNode, isCollapsed}`, medidas `{raw, formattedValue}`, `metadata.feeds`, `mainStructureMembers` e `getMembers`.
-- Grupos de testes: A (sem script com bindings), B (painel + getMembers), D (valor gravado no binding principal), E ("Incluir níveis-pai"), F (sem painel e sem script), G (NÃO APLICÁVEL), H (lista de gravação), I (regras), J (CLIENTE com 2 medidas), K (visual Horizon), L (membros), N (netos), R (regressões da revisão), C (legado).
+- Grupos de testes: A (sem script com bindings), B (painel + getMembers), D (valor gravado no binding principal), E ("Incluir níveis-pai"), F (sem painel e sem script), G (NÃO APLICÁVEL), H (lista de gravação), I (regras), J (CLIENTE com 2 medidas — editável por padrão e regra antiga via painel), Q (contas bloqueadas), K (visual Horizon), L (membros), N (netos), P (base NÃO APLICÁVEL), R (regressões da revisão), C (legado).
+- `npm test` (ou `node tools/run-tests.js`) roda tudo num Chrome/Edge headless em poucos segundos; o GitHub Actions executa o mesmo a cada push e pull request.
 
 ---
 
@@ -1296,7 +1299,7 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 | RN-07 | Opções inválidas | Membro `#`, `ROOT` (exato) ou nó | Excluído da lista | Só membros selecionáveis | `_loadDataSourceMembers`, `_openDropdown`, `_indexBindingMembers` |
 | RN-08 | Mover valor na troca de combinação | Usuário troca uma dimensão | Cada medida com valor vai para a nova combinação e a antiga recebe o valor para apagar; linha sem valor nenhum só registra a escolha (`noMove`) | Sem valores duplicados em duas combinações | `_registerDropdownMove`, `_buildWriteList` |
 | RN-09 | Encadear trocas | Várias trocas seguidas na mesma linha/medida | A→B seguido de B→C vira A→C; edições repetidas atualizam o valor | Uma gravação por destino | `_addPendingChange` |
-| RN-10 | Membro que não recebe valor | Endereço com membro de `noValueMembers` (padrão `RESPONSABILIDADE=CLIENTE`, por ID ou descrição) | Medidas travadas mostrando 0; todas as medidas gravam o valor para apagar, inclusive as vazias | Responsabilidade do cliente = 0 | `_isNoValueAddress`, `_applyRowLock`, `_registerDropdownMove`, `_buildWriteList` |
+| RN-10 | Membro que não recebe valor | Endereço com membro de `noValueMembers` (por ID ou descrição; desde a v2.16.0 o padrão é **nenhum** — preencher `RESPONSABILIDADE=CLIENTE` no painel volta à regra antiga) | Medidas travadas mostrando 0; todas as medidas gravam o valor para apagar, inclusive as vazias | Responsabilidade do cliente = 0 | `_isNoValueAddress`, `_applyRowLock`, `_registerDropdownMove`, `_buildWriteList` |
 | RN-11 | Tudo NÃO APLICÁVEL bloqueia | Modo explícito e todas as dimensões de dropdown vazias ou no membro padrão | Inputs de medida travados ("Escolha as dimensões antes de informar valores") | Evita gravar em combinação sem sentido | `_getRowLockState`, `_applyRowLock` |
 | RN-12 | Apagar = valor configurado | Input vazio, ou destino "não recebe valor" | Grava `deleteValue` (padrão `0`) | `setUserInput` não recusa ("Preenchimento obrigatório") | `_buildWriteList` |
 | RN-13 | Endereço incompleto | Gravação com menos dimensões que o binding principal | Fica fora da lista (`getWriteSkippedCount`) | Não grava em combinação parcial | `_buildWriteList` |
@@ -1317,8 +1320,9 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 | RN-28 | Delete com células selecionadas | Tecla Delete com seleção de células de medida | Dispara `onCellsDeleteRequested`; o widget não apaga | Tratamento cabe ao script | `_bindSelectionKeys`, `_dispatchCellsDelete` |
 | RN-29 | Base NÃO APLICÁVEL pré-definida | Regra `baseCopyMembers` ativa (padrão `RESPONSABILIDADE=SAPORE`) e a dimensão existe entre os dropdowns | A combinação toda em NÃO APLICÁVEL (gravada por uma Data Action) aparece com as medidas travadas mostrando seus valores | Usuário vê o valor sugerido antes de decidir | `_gateConfig`, `_isBaseAddress`, `_getRowLockState` |
 | RN-30 | Responsabilidade primeiro | Mesma regra; Responsabilidade em NÃO APLICÁVEL | Demais dropdowns da linha travados ("Escolha … primeiro"); voltar a Responsabilidade para NÃO APLICÁVEL leva as demais junto | Preenchimento em ordem | `_applyRowLock`, `_isDropdownLocked`, `_resetDropdownsToDefault` |
-| RN-31 | Copiar da base, nunca gravar nela | Troca a partir da base (SAPORE, CLIENTE ou outro) ou volta para ela | A base nunca é destino nem é zerada: SAPORE recebe os valores (cópia), CLIENTE recebe 0; voltar para a base só zera a combinação anterior e mostra os valores da base | Valores pré-definidos sempre preservados | `_buildWriteList` (`protectBase`), `_showBaseValues` |
+| RN-31 | Copiar da base, nunca gravar nela | Troca a partir da base (SAPORE, CLIENTE ou outro) ou volta para ela | A base nunca é destino nem é zerada: SAPORE e CLIENTE recebem os valores (cópia) e ficam editáveis (membro em `noValueMembers` recebe 0); voltar para a base só zera a combinação anterior e mostra os valores da base | Valores pré-definidos sempre preservados | `_buildWriteList` (`protectBase`), `_showBaseValues` |
 | RN-32 | Prioridade de exibição com base | Regra ativa e a conta tem base + combinações gravadas | Combinação real ≠ 0 → membro "não recebe valor" (CLIENTE) → base → zeradas; a seleção salva na sessão vem antes; a base não conta para o ⚠ | Mostra a combinação escolhida pelo usuário | `_comboRank`, `_render` (`bestRowByDim0`), `_processValuesBinding` |
+| RN-33 | Contas bloqueadas | Conta (1ª dimensão, por ID limpo) marcada em "Contas bloqueadas" no painel; vale também no modo legado | Medidas travadas mostrando o valor atual ("Conta bloqueada para edição"); dropdowns continuam editáveis e a troca de combinação ainda move os valores; não herda (bloquear um grupo não bloqueia as subcontas); nos netos vale para a conta escolhida na linha do subgrupo | Contas que o usuário não pode valorar | `_isLockedAccountRow`, `_getRowLockState` (`account`), `_applyRowLock`, `_publishAvailableAccounts` |
 
 ---
 
@@ -1697,7 +1701,8 @@ flowchart TD
 | **Alteração pendente** | Edição ainda não salva (`_pendingChanges`). |
 | **Lista de gravação** | Gravações únicas montadas por `getWriteCount` para o `setUserInput`. |
 | **Valor para apagar** | `deleteValue` (padrão `0`), gravado no lugar de vazio. |
-| **Membro que não recebe valor** | Membro configurado em `noValueMembers` (padrão `RESPONSABILIDADE=CLIENTE`): grava 0 e trava. |
+| **Membro que não recebe valor** | Membro configurado em `noValueMembers` (ex.: `RESPONSABILIDADE=CLIENTE`; sem padrão desde a v2.16.0): grava 0 e trava. |
+| **Conta bloqueada** | Conta marcada no painel (`lockedAccounts`): medidas travadas, dropdowns livres. |
 | **NÃO APLICÁVEL** | Membro padrão de dimensões sem valor (`emptyDefaultLabel`). |
 | **Modo explícito / sem script** | Dropdowns configurados pelo painel ou automáticos, sem scripts de carga. |
 | **Modo legado** | Story que ainda chama `setDropdownDimensions`, `setRowValues` ou `setDropdownOptions`. |

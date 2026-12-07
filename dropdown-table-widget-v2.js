@@ -1,4 +1,4 @@
-// Dropdown Table Widget (SAP Analytics Cloud custom widget) — v2.15.0
+// Dropdown Table Widget (SAP Analytics Cloud custom widget) — v2.16.0
 //
 // Tabela de planejamento: contas em linhas, dimensões escolhidas por dropdown (validação de
 // dados), medidas editáveis e lista de gravação pronta para Table.getPlanning().setUserInput().
@@ -593,7 +593,13 @@ class DropdownTableWidget extends HTMLElement {
     this._debugMode = false;
     this._emptyDefaultLabel = "NÃO APLICAVEL"; // membro inicial quando a célula não tem valor
     this._writeHierarchies = {};               // {DIM: "HIERARQUIA"} da tabela do setUserInput
-    this._noValueMembers = { RESPONSABILIDADE: ["CLIENTE"] }; // membros que gravam 0 em todas as medidas
+    // Membros que gravam 0 em todas as medidas (ex: RESPONSABILIDADE=CLIENTE). Desde a v2.16.0
+    // o padrão é nenhum: CLIENTE libera e copia a base como SAPORE
+    this._noValueMembers = {};
+    // Contas (1ª dimensão) com as medidas travadas — escolhidas no painel. Não herda: bloquear um
+    // grupo não bloqueia as subcontas. Os dropdowns da linha continuam editáveis
+    this._lockedAccounts = [];
+    this._availableAccounts = "[]";
     this._deleteValue = "0";                   // "apagar": setUserInput recusa vazio
     // Liberação + base NÃO APLICÁVEL: a dimensão (chave) libera as demais e as medidas; o membro
     // listado copia os valores da base (combinação toda em NÃO APLICÁVEL), que nunca é gravada
@@ -764,6 +770,7 @@ class DropdownTableWidget extends HTMLElement {
       this._processChildrenBinding();
       this._processValuesBinding();
       this._publishAvailableDimensions();
+      this._publishAvailableAccounts();
       this._render();
       this._hideLoading();
       this._loadDataSourceMembers();
@@ -1170,6 +1177,40 @@ class DropdownTableWidget extends HTMLElement {
     } catch(e) { console.error("DropdownTable _publishAvailableDimensions:", e); }
   }
 
+  // Contas do binding (1ª dimensão) para o painel montar a lista de "Contas bloqueadas"
+  _publishAvailableAccounts() {
+    try {
+      var seen = {};
+      var list = [];
+      for (var r = 0; r < (this._data || []).length; r++) {
+        var c = this._data[r]["dimensions_0"] || {};
+        if (!c.id || seen[c.id]) { continue; }
+        seen[c.id] = true;
+        var id = this._cleanMemberId(c.id);
+        if (!id || id === "#") { continue; }
+        list.push({ id: id, label: c.label || id, parentId: c.parentId ? this._cleanMemberId(c.parentId) : "" });
+      }
+      var str = JSON.stringify(list);
+      if (str === this._availableAccounts) { return; }
+      this._availableAccounts = str;
+      this._emitProperties({ availableAccounts: str });
+    } catch(e) { console.error("DropdownTable _publishAvailableAccounts:", e); }
+  }
+
+  // Conta da linha marcada como bloqueada no painel (compara o ID limpo, sem hierarquia)
+  _isLockedAccountRow(rowIndex) {
+    if (!this._lockedAccounts || this._lockedAccounts.length === 0) { return false; }
+    if (!this._lockedAccountSet) {
+      this._lockedAccountSet = {};
+      for (var i = 0; i < this._lockedAccounts.length; i++) {
+        this._lockedAccountSet[this._cleanMemberId(this._lockedAccounts[i])] = true;
+      }
+    }
+    var row = this._data && this._data[rowIndex];
+    var id = row ? (row["dimensions_0"] || {}).id : "";
+    return !!id && !!this._lockedAccountSet[this._cleanMemberId(id)];
+  }
+
   // getMembers() da DataSource (API de custom widget). Não traz parentId, então exclui os nós
   // conhecidos pelos bindings. Assíncrono: re-renderiza quando chega. Falha silenciosa (fallbacks).
   _loadDataSourceMembers() {
@@ -1247,12 +1288,11 @@ class DropdownTableWidget extends HTMLElement {
       if (cfg.debugMode !== undefined) { this._debugMode = !!cfg.debugMode; }
       if (cfg.emptyDefaultLabel !== undefined) { this._emptyDefaultLabel = String(cfg.emptyDefaultLabel || ""); }
       if (cfg.writeHierarchies !== undefined) { this._writeHierarchies = this._parseRuleLines(cfg.writeHierarchies, false); }
-      if (cfg.noValueMembers   !== undefined) {
-        var nvm = this._parseRuleLines(cfg.noValueMembers, true);
-        var nvmAny = false;
-        for (var nvk in nvm) { nvmAny = true; break; }
-        // Campo vazio no painel = regra padrão (responsabilidade do cliente grava 0)
-        this._noValueMembers = nvmAny ? nvm : { RESPONSABILIDADE: ["CLIENTE"] };
+      // Campo vazio no painel = nenhum membro trava/grava 0
+      if (cfg.noValueMembers   !== undefined) { this._noValueMembers = this._parseRuleLines(cfg.noValueMembers, true); }
+      if (cfg.lockedAccounts   !== undefined) {
+        this._lockedAccounts = Array.isArray(cfg.lockedAccounts) ? cfg.lockedAccounts.map(String) : [];
+        this._lockedAccountSet = null;
       }
       if (cfg.deleteValue      !== undefined) { this._deleteValue      = String(cfg.deleteValue); }
       // Campo vazio no painel = regra desligada (comportamento anterior)
@@ -1267,6 +1307,9 @@ class DropdownTableWidget extends HTMLElement {
   }
 
   set dropdownOptions(v) { this.setDropdownOptions(v); }
+
+  get availableAccounts() { return this._availableAccounts || "[]"; }
+  set availableAccounts(v) { if (typeof v === "string" && v !== "") { this._availableAccounts = v; } }
 
   get availableDimensions() { return this._availableDimensions || "[]"; }
   // Publicado pelo widget para o painel; o valor persistido evita re-publicar sem mudança
@@ -1681,12 +1724,19 @@ class DropdownTableWidget extends HTMLElement {
   //               dimensões antes de informar valores. Com a regra de liberação ativa: a dimensão
   //               de liberação (ex: RESPONSABILIDADE) em NÃO APLICÁVEL — a linha mostra a base
   //               pré-definida, travada
+  //  "account"  → conta marcada em "Contas bloqueadas" no painel: medidas travadas mostrando o
+  //               valor atual; os dropdowns continuam editáveis (vale também fora do modo sem script)
   _getRowLockState(rowIndex, gate) {
-    if (!this._isExplicitDropdownMode() || !this._data || !this._data[rowIndex]) { return ""; }
-    var addr = this._buildRowAddrObj(rowIndex, null, true);
-    if (this._isNoValueAddress(this._addrToPairsList(addr))) { return "noValue"; }
-    if (gate) { return this._gateBlocks(addr, gate) ? "noDims" : ""; }
-    return this._isBaseAddress(addr, null, this._data[rowIndex]) ? "noDims" : "";
+    if (!this._data || !this._data[rowIndex]) { return ""; }
+    var state = "";
+    if (this._isExplicitDropdownMode()) {
+      var addr = this._buildRowAddrObj(rowIndex, null, true);
+      if (this._isNoValueAddress(this._addrToPairsList(addr))) { state = "noValue"; }
+      else if (gate) { state = this._gateBlocks(addr, gate) ? "noDims" : ""; }
+      else { state = this._isBaseAddress(addr, null, this._data[rowIndex]) ? "noDims" : ""; }
+    }
+    if (state === "" && this._isLockedAccountRow(rowIndex)) { state = "account"; }
+    return state;
   }
 
   // Aplica o bloqueio nas células de medida da linha (render e após troca de dropdown) e, com a
@@ -1725,6 +1775,8 @@ class DropdownTableWidget extends HTMLElement {
       if (state === "noValue") {
         inp.value = this._deleteValue === "" ? "0" : this._deleteValue;
         inp.title = "Responsabilidade sem valor (ex: CLIENTE) — grava " + (this._deleteValue === "" ? "0" : this._deleteValue);
+      } else if (state === "account") {
+        inp.title = "Conta bloqueada para edição (painel → Contas bloqueadas)";
       } else {
         inp.title = gate ? "Valor pré-definido (NÃO APLICÁVEL) — escolha " + gateLabel + " para editar" : "Escolha as dimensões antes de informar valores";
       }

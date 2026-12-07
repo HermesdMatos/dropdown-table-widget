@@ -24,20 +24,27 @@ Custom widget de planejamento: tabela com medidas editáveis e dimensões escolh
 O `setUserInput` só existe no planejamento de uma **Tabela** (a API de custom widget não grava), então a chamada de gravação continua na story. Toda a regra fica no widget e é configurada no **painel → Gravação**:
 
 - **Hierarquias** da tabela de gravação, uma por linha: `PERIODICIDADE=Periodos_H1`
-- **Membros que não recebem valor**: padrão `RESPONSABILIDADE=CLIENTE` (campo vazio = padrão) — todas as medidas da linha travam mostrando 0 e gravam 0, inclusive as que estavam vazias. Compara pelo ID e pela descrição do membro
-- **Liberação e base NÃO APLICÁVEL**: padrão `RESPONSABILIDADE=SAPORE` (campo vazio = regra desligada). Ver a regra abaixo.
+- **Membros que não recebem valor**: vazio por padrão (desde a v2.16.0). Preenchido (ex: `RESPONSABILIDADE=CLIENTE`), todas as medidas da linha travam mostrando 0 e gravam 0, inclusive as que estavam vazias. Compara pelo ID e pela descrição do membro
+- **Liberação e base NÃO APLICÁVEL**: padrão `RESPONSABILIDADE=SAPORE;CLIENTE` (campo vazio = regra desligada). Ver a regra abaixo.
+
+> **Atualizando uma story da v2.15.0:** o painel salvo continua com `RESPONSABILIDADE=CLIENTE` em "Membros que gravam 0". Para liberar o CLIENTE, **apague esse campo** e clique em **Aplicar**. Em "Liberação", pode deixar `RESPONSABILIDADE=SAPORE;CLIENTE` (o que vale é a dimensão).
+
+### Contas bloqueadas (painel)
+
+**Painel → Contas bloqueadas** lista as contas do binding com busca e checkbox. Nas contas marcadas, as **medidas ficam travadas** mostrando o valor atual; os **dropdowns continuam editáveis** (trocar a combinação ainda move os valores). Bloquear um grupo **não** bloqueia as subcontas: cada conta é marcada individualmente. Contas marcadas que não aparecem no binding atual (ex: por filtro) continuam na lista.
 - **Valor para apagar**: `0` (padrão). Usado no endereço antigo quando a combinação muda, em células apagadas e nos membros acima. O `setUserInput` recusa vazio ("Preenchimento obrigatório"); para null de verdade seria preciso uma Data Action que apague os zeros depois do save.
 
 ### Regras de negócio aplicadas pelo widget
 
 - **Base NÃO APLICÁVEL (valores pré-definidos)**: uma Data Action grava, por cliente, valores na combinação com todas as dimensões em NÃO APLICÁVEL. A conta abre mostrando esses valores **travados**, e as demais dimensões só liberam depois da Responsabilidade.
-  - **SAPORE** libera as medidas com os valores da base e, ao salvar, **copia** esses valores para a combinação escolhida.
-  - **CLIENTE** grava 0 e trava.
+  - **SAPORE** e **CLIENTE** liberam as medidas com os valores da base (editáveis) e, ao salvar, **copiam** esses valores para a combinação escolhida.
+  - Um membro listado em "Membros que gravam 0" grava 0 e trava (era o comportamento do CLIENTE até a v2.15.0).
   - A **base nunca é gravada**: nem zerada, nem sobrescrita.
   - Voltar a Responsabilidade para NÃO APLICÁVEL zera a combinação anterior e mostra a base de novo.
   - Depois de salvo, a tabela mostra a combinação real; a base não conta para o alerta ⚠.
 - **Tudo NÃO APLICÁVEL** (regra acima desligada): com as dimensões de dropdown todas em NÃO APLICÁVEL (ou sem valor), as medidas ficam bloqueadas — escolha as dimensões antes de informar valores.
-- **Membro sem valor** (ex: CLIENTE): medidas travadas mostrando 0; grava 0.
+- **Membro sem valor** (configurado em "Membros que gravam 0"): medidas travadas mostrando 0; grava 0.
+- **Conta bloqueada** (painel → Contas bloqueadas): medidas travadas mostrando o valor atual; dropdowns livres.
 - **Troca de dimensão** move só as medidas com valor (zera a combinação antiga). Linha sem valor nenhum só registra a escolha.
 - **Gravação que falha** (`setWriteResult(i, false)`) continua pendente e destacada em vermelho após `clearPendingChanges()`.
 - **Troca de contexto** (ex: cliente) com alterações não salvas: aviso no topo do widget e evento `onPendingChangesDiscarded`.
@@ -115,8 +122,10 @@ Padrão **SAP Horizon (Fiori), densidade compacta**: fonte 72, cabeçalho branco
 ## Desenvolvimento
 
 ```bash
-node test/server.js
+npm test            # roda o harness num Chrome/Edge headless (CHROME_PATH para outro navegador)
+node test/server.js # mesmos testes no navegador, com a tabela visível
 ```
+- O **GitHub Actions** (`.github/workflows/tests.yml`) roda `npm test` a cada push e pull request. Rode `npm test` antes de criar a tag de versão.
 - `http://127.0.0.1:5180/` roda os testes automáticos (modo explícito, getMembers, legado, save sem reenvio, regras de negócio, netos, regressões da revisão).
 - `http://127.0.0.1:5180/coexist.html` carrega PROD (branch `main`) + DEV na mesma página.
 

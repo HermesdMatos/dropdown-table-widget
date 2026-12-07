@@ -42,6 +42,11 @@
       "description": "Publicado pelo widget: JSON [{key,id,label}] das dimensões do binding — usado pelo painel para montar os checkboxes de Dropdowns.",
       "default": "[]"
     },
+    "availableAccounts": {
+      "type": "string",
+      "description": "Publicado pelo widget: JSON [{id,label,parentId}] das contas (1ª dimensão) do binding — usado pelo painel para montar a lista de Contas bloqueadas.",
+      "default": "[]"
+    },
     "lastAddMemberRequest": {
       "type": "string",
       "description": "JSON string do último pedido de criação de membro",
