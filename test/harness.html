@@ -511,6 +511,15 @@
     Sw._closeDropdown();
     check("S4 ao ver outra máquina, a escolhida continua no topo marcada \"com valor\"",
       s4.opts[0] === "ECOLAB NT300" && s4opts[0] === "ECOLAB NT300  — com valor", { antes: s4.opts, depois: s4opts });
+    // Cliente A: NT300 escolhida e o usuário está vendo a NT210 → troca para o cliente B
+    var s5 = await sLoad("NT810");
+    check("S5 outro cliente: mostra a escolhida dele (NT810), não a que estava aberta no cliente anterior",
+      s5.cells[0] === "ECOLAB NT810" && s5.opts[0] === "ECOLAB NT810", s5);
+    Sw.shadowRoot.querySelector("tr.dt-subgroup-row .cell-dropdown").click();
+    Array.prototype.find.call(Sw.shadowRoot.querySelectorAll(".dt-dropdown-item"), function(i) { return i.textContent === "ECOLAB NT300"; })
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    var s6 = await sLoad(null);
+    check("S6 outro cliente sem escolha: volta ao padrão (primeira da lista)", s6.cells[0] === "ECOLAB NT210", s6);
 
     // ── R ─────────────────────────────────────────────────────────
     // Correções da revisão para produção

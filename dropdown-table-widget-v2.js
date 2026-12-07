@@ -817,6 +817,9 @@ class DropdownTableWidget extends HTMLElement {
     this._originalData = {};
     this._selectionRowIndex = {};
     this._savedSelections = {};
+    // Conta vista no subgrupo de netos vale só para o contexto atual: no próximo cliente volta a
+    // valer a já escolhida dele (ou a primeira)
+    this._subgroupSelection = {};
     this._debugLog("Troca de contexto detectada — estado local limpo");
   }
 
