@@ -153,6 +153,6 @@ A partir daí, merges na `main` não afetam a produção.
 
 1. Pull Request da branch → merge na `main`.
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`
-3. `node tools/release-prod.js vX.Y.Z --check` → commit do `dropdowntable.json` na `main` (jsDelivr), **ou** `node tools/release-sac.js vX.Y.Z` → JSON + zip em `dist/` para hospedar no próprio SAC (Criar widget a partir de arquivo).
+3. `node tools/release-prod.js vX.Y.Z --check` → commit do `dropdowntable.json` na `main` (jsDelivr), **ou** `node tools/release-sac.js vX.Y.Z` → JSON + zip em `releases/sac/` para hospedar no próprio SAC (Criar widget a partir de arquivo). Commitar o par gerado: é o rollback da versão.
 4. No SAC: importar `dropdowntable.json` e validar a story de produção.
-5. **Rollback**: reimportar o `dropdowntable.json` da versão anterior (ex: `git show v2.11.25:dropdowntable.json`). As URLs ficam fixas no tag, então a versão antiga continua publicada.
+5. **Rollback**: reimportar o JSON + zip da versão anterior em `releases/sac/` (hospedado no SAC) ou o `dropdowntable.json` da tag anterior (jsDelivr, ex: `git show v2.11.25:dropdowntable.json`). As URLs ficam fixas no tag, então a versão antiga continua publicada.

@@ -2,9 +2,9 @@
 // um JSON com URLs relativas + um .zip com os arquivos, para
 // "Criar widget personalizado a partir de arquivo" (Arquivo JSON + Arquivo de recurso).
 //
-//   node tools/release-sac.js v2.14.0          → dist/dropdowntable-v2.14.0.json + .zip
-//   node tools/release-sac.js v2.14.0 --dev    → widget DEV (id/tags -dev), convive com o de produção
-//   node tools/release-sac.js dev --dev        → DEV a partir de uma branch/commit (testes antes da tag)
+//   node tools/release-sac.js v2.14.0          → releases/sac/dropdowntable-v2.14.0.json + .zip (versionado: é o rollback)
+//   node tools/release-sac.js v2.14.0 --dev    → widget DEV (id/tags -dev) em dist/, convive com o de produção
+//   node tools/release-sac.js dev --dev        → DEV a partir de uma branch/commit (testes antes da tag), em dist/
 //
 // Os arquivos saem do git (git show <ref>:arquivo), como no release-prod.
 const crypto = require("crypto");
@@ -126,12 +126,14 @@ function main() {
   }
 
   const base = "dropdowntable-" + label.replace("@", "-") + (dev ? "-dev" : "");
-  const dist = path.join(lib.ROOT, "dist");
-  fs.mkdirSync(dist, { recursive: true });
-  fs.writeFileSync(path.join(dist, base + ".json"), JSON.stringify(json, null, 2) + "\n");
-  fs.writeFileSync(path.join(dist, base + ".zip"), zip(entries));
-  console.log("dist/" + base + ".json");
-  console.log("dist/" + base + ".zip  (" + entries.map(function(e) { return e.name; }).join(", ") + ")");
+  // Produção fica no git (releases/sac/) para o rollback não depender desta máquina; DEV é descartável (dist/)
+  const outRel = dev ? "dist" : "releases/sac";
+  const out = path.join(lib.ROOT, outRel);
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, base + ".json"), JSON.stringify(json, null, 2) + "\n");
+  fs.writeFileSync(path.join(out, base + ".zip"), zip(entries));
+  console.log(outRel + "/" + base + ".json");
+  console.log(outRel + "/" + base + ".zip  (" + entries.map(function(e) { return e.name; }).join(", ") + ")");
   console.log("id: " + json.id + "  tags: " + json.webcomponents.map(function(w) { return w.tag; }).join(", "));
 }
 

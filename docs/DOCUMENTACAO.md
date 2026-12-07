@@ -79,13 +79,12 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 | `style-panel.js` | Painel de estilo/configuração (Web Component `dropdowntable-styling`). | Publica `styleConfig` e propriedades de cor. |
 | `dropdowntable.json` | Contrato do widget de **produção** (propriedades, métodos, eventos, bindings, URLs e hashes). | Importado no SAC. |
 | `dropdowntable-dev.json` | Contrato do widget **DEV** (`id: dropdowntable_dev`, tags `-dev`). | Gerado por `tools/release-dev.js`. |
-| `releases/dropdowntable-v2.11.25.json` | Contrato da versão anterior (rollback), apontando para jsDelivr na tag `v2.11.25`. | — |
-| `releases/dropdowntable-v2.14.0.json` | Contrato de produção v2.14.0 (rollback). | — |
-| `releases/dropdowntable-v2.15.0.json` | Contrato de produção v2.15.0 (jsDelivr). Para hospedar no SAC: `node tools/release-sac.js v2.15.0` (JSON + zip em `dist/`). | — |
+| `releases/sac/dropdowntable-vX.Y.Z.json` + `.zip` | Pacotes de **produção** hospedados no SAC (o que é importado hoje), um par por versão desde a v2.14.0. | Versionados no git: são o rollback. Gerados por `tools/release-sac.js vX.Y.Z`. |
+| `releases/jsdelivr/dropdowntable-vX.Y.Z.json` | Contratos antigos apontando para o jsDelivr (v2.11.25, v2.14.0, v2.15.0). | Só para rollback de stories que ainda usem o jsDelivr. |
 | `tools/lib.js` | Funções comuns de release (git, hash SRI, URL do CDN, conferência). | — |
 | `tools/release-dev.js` | Gera o JSON DEV apontando para o commit atual (jsDelivr). | — |
 | `tools/release-prod.js` | Gera o JSON de produção apontando para uma tag (jsDelivr). | — |
-| `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Presente na pasta; **ainda não versionado** no momento desta documentação. Saída em `dist/` (ignorada pelo git). |
+| `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Produção (tag) sai em `releases/sac/` (versionado); DEV (`--dev`) sai em `dist/` (ignorada pelo git). |
 | `test/server.js` | Servidor local de testes (porta 5180). | — |
 | `test/harness.html` | 98 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
 | `tools/run-tests.js` | Sobe o servidor de testes e roda o harness num Chrome/Edge headless; sai com erro se algum teste falhar. | Usado pelo CI (`.github/workflows/tests.yml`). |
@@ -794,7 +793,7 @@ Destino: modelo de planejamento → SAC atualiza os bindings → widget redesenh
 |---|---|---|---|
 | `release-dev.js [--check]` | Último commit que alterou widget/painel | `dropdowntable-dev.json` (jsDelivr `@<sha>`, `?tag=...-dev`, hash) | Exige widget e painel commitados (`assertCommitted`). |
 | `release-prod.js <tag> [--check]` | Tag git | `dropdowntable.json` (jsDelivr `@<tag>`, hash) | URLs imutáveis por tag. |
-| `release-sac.js <ref> [--dev]` | Ref git | `dist/dropdowntable-<ref>[-dev].json` + `.zip` | URLs relativas (`/arquivo.js`) para hospedar no SAC. No `--dev`, troca a tag padrão dentro dos arquivos (URL hospedada não aceita `?tag=`). |
+| `release-sac.js <ref> [--dev]` | Ref git | `releases/sac/dropdowntable-<tag>.json` + `.zip` (produção) ou `dist/dropdowntable-<ref>-dev.json` + `.zip` (DEV) | URLs relativas (`/arquivo.js`) para hospedar no SAC. No `--dev`, troca a tag padrão dentro dos arquivos (URL hospedada não aceita `?tag=`). |
 | `lib.js` | — | `sriOf` (hash do arquivo **como está no git**), `cdnUrl`, `verifyUrl` (baixa e compara o hash) | Usa `git show` porque `core.autocrlf=true` alteraria os bytes locais. |
 
 ### 7.5 Testes — `test/`
@@ -1480,7 +1479,7 @@ flowchart TD
     LIB --> RS["release-sac.js"]
     RD --> JSONDEV["dropdowntable-dev.json"]
     RP --> JSON
-    RS --> DIST["dist/*.json + *.zip"]
+    RS --> DIST["releases/sac/ (produção) · dist/ (DEV)"]
     GIT["git (tags, git show)"] --> LIB
     SRV["test/server.js"] --> HAR["test/harness.html"]
     MOCK["test/mock-binding.js"] --> HAR
@@ -1603,7 +1602,7 @@ flowchart TD
 1. Branch → alteração → `node test/server.js` → harness 100% verde + `coexist.html`.
 2. **DEV:** commit → `node tools/release-dev.js` → commit do JSON DEV → push → `--check` → importar no SAC (cópia da story). Alternativa hospedada no SAC: `node tools/release-sac.js <ref> --dev` → importar JSON + zip.
 3. **Produção:** merge na `main` → `git tag vX.Y.Z` → push da tag → `node tools/release-prod.js vX.Y.Z --check` (ou `release-sac.js vX.Y.Z`) → importar no SAC.
-4. **Rollback:** reimportar o JSON (e zip, se hospedado) da versão anterior (`releases/`).
+4. **Rollback:** reimportar o JSON + zip da versão anterior (`releases/sac/`; `releases/jsdelivr/` para stories antigas no jsDelivr).
 
 ---
 
