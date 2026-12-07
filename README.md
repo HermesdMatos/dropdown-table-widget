@@ -49,7 +49,7 @@ O `setUserInput` só existe no planejamento de uma **Tabela** (a API de custom w
 - **Gravação que falha** (`setWriteResult(i, false)`) continua pendente e destacada em vermelho após `clearPendingChanges()`.
 - **Troca de contexto** (ex: cliente) com alterações não salvas: aviso no topo do widget e evento `onPendingChangesDiscarded`.
 - **Conta com mais de uma combinação gravada** (valor ≠ 0): alerta ⚠ ao lado da conta; a tabela mostra a de maior valor.
-- **Subgrupo de netos** (ex: FINANCEIRO > MÁQUINA DE CARTÃO > máquinas): uma linha só, com dropdown dos filhos na coluna da conta. Mostra por padrão o filho com valor; trocar só muda a visualização (nada é movido). Mais de um filho com valor: alerta ⚠.
+- **Subgrupo de netos** (ex: FINANCEIRO > MÁQUINA DE CARTÃO > máquinas): uma linha só, com dropdown dos filhos na coluna da conta. Mostra por padrão o filho já escolhido, que também fica no topo da lista; trocar só muda a visualização (nada é movido). Mais de um filho escolhido: alerta ⚠. Com a regra de liberação, "escolhido" é o filho com combinação real gravada (responsabilidade, período… definidos) — o preço da base NÃO APLICÁVEL não conta; sem a regra, é o filho com valor ≠ 0.
 - **Salvar** dispara `onSaveRequested` uma vez por clique; cliques repetidos são ignorados até o script chamar `clearPendingChanges()` (ou por 10s).
 - **`pendingChanges`** é só de saída: o widget publica, mas não reaplica o valor salvo na story (evita reenviar alterações de outra sessão).
 - **Desempate** entre combinações com 0: prefere a salva por último nesta sessão (ao recarregar a story, só uma Data Action de limpeza resolve).

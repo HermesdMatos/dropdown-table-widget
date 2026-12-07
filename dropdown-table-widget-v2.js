@@ -3134,16 +3134,21 @@ class DropdownTableWidget extends HTMLElement {
     var self = this;
     var kids = item.children;
 
-    // Filhos com valor ≠ 0 (para o padrão, o rótulo da lista e o alerta)
+    // Filhos já escolhidos pelo usuário (para o padrão, o topo da lista, o rótulo e o alerta).
+    // Com a regra de liberação ativa, a base NÃO APLICÁVEL (preço pré-definido pela Data Action)
+    // não conta: escolhido = combinação real gravada (responsabilidade, período... definidos) ou
+    // salva nesta sessão. Sem a regra, vale o que tem valor ≠ 0.
+    var gateOn = !!this._gateConfig();
     var withValue = {};
     var withValueLabels = [];
     for (var i = 0; i < kids.length; i++) {
       var kCell = this._data[kids[i]]["dimensions_0"] || {};
       var best = bestRowByDim0[kCell.id];
-      if (best && best.nonZero) { withValue[kids[i]] = true; withValueLabels.push(kCell.label || kCell.id); }
+      var chosen = !!best && (gateOn ? (best.rank >= 2 || best.matchesSaved) : best.nonZero);
+      if (chosen) { withValue[kids[i]] = true; withValueLabels.push(kCell.label || kCell.id); }
     }
 
-    // Escolhido: o da sessão → o que tem valor → o primeiro
+    // Exibido: o da sessão → o já escolhido → o primeiro
     var selRi = -1;
     var savedId = this._subgroupSelection[item.parentId];
     for (var s = 0; s < kids.length && selRi === -1; s++) {
@@ -3161,11 +3166,15 @@ class DropdownTableWidget extends HTMLElement {
     tr.classList.add("dt-subgroup-row");
 
     var selCell = this._data[selRi]["dimensions_0"] || {};
+    // Lista: os já escolhidos no topo (na ordem original), depois os demais
     var options = [];
+    var rest = [];
     for (var o = 0; o < kids.length; o++) {
       var oc = this._data[kids[o]]["dimensions_0"] || {};
-      options.push({ value: oc.id, label: (oc.label || oc.id) + (withValue[kids[o]] && kids[o] !== selRi ? "  — com valor" : "") });
+      var opt = { value: oc.id, label: (oc.label || oc.id) + (withValue[kids[o]] && kids[o] !== selRi ? "  — com valor" : "") };
+      if (withValue[kids[o]]) { options.push(opt); } else { rest.push(opt); }
     }
+    options = options.concat(rest);
 
     var td0 = tr.firstElementChild;
     td0.innerHTML = "";

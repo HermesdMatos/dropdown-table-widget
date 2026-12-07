@@ -39,6 +39,8 @@
 <h2>Q — contas bloqueadas no painel (só as medidas)</h2>
 <div class="widget-box"><dropdowntable-widget id="wQ" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
 <div class="widget-box"><dropdowntable-widget id="wQ2" style="display:block;width:900px;height:220px"></dropdowntable-widget></div>
+<h2>S — subgrupo com base NÃO APLICÁVEL: o membro já escolhido aparece primeiro</h2>
+<div class="widget-box"><dropdowntable-widget id="wS" style="display:block;width:900px;height:200px"></dropdowntable-widget></div>
 <h2>K — visual SAP Horizon (compacto) e cores do painel</h2>
 <div class="widget-box"><dropdowntable-widget id="wK" style="display:block;width:900px;height:200px"></dropdowntable-widget></div>
 <h2>L — adicionar/excluir membro (validação e bloqueio no widget)</h2>
@@ -474,6 +476,41 @@
     setup(Nw, { mainBinding: M.grandchildrenScenario(true) });
     await tick();
     check("N6 duas máquinas com valor: alerta ⚠ na linha", !!nSR.querySelector("tr.dt-subgroup-row .dt-subgroup-warn"));
+
+    // ── S ─────────────────────────────────────────────────────────
+    // Regra de liberação: todas as máquinas têm preço na base NÃO APLICÁVEL; a já escolhida
+    // (responsabilidade/período definidos) é a exibida e vai para o topo da lista
+    var Sw = document.getElementById("wS");
+    async function sLoad(chosen) {
+      var sc = M.subgroupPresetScenario(chosen);
+      setup(Sw, { mainBinding: sc.binding, dataBindings: sc.dataBindings });
+      await tick(80);
+      var row = Sw.shadowRoot.querySelector("tr.dt-subgroup-row");
+      var cells = row ? Array.prototype.map.call(row.querySelectorAll("td"), function(td) { var i = td.querySelector("input"); return i ? i.value : td.textContent.trim(); }) : [];
+      var opts = [];
+      if (row) {
+        row.querySelector(".cell-dropdown").click();
+        opts = Array.prototype.map.call(Sw.shadowRoot.querySelectorAll(".dt-dropdown-item"), function(i) { return i.textContent; });
+        Sw._closeDropdown();
+      }
+      return { cells: cells, opts: opts, warn: !!(row && row.querySelector(".dt-subgroup-warn")) };
+    }
+    var s1 = await sLoad(null);
+    check("S1 nenhuma escolhida: mostra a primeira da lista, sem ⚠ e sem \"com valor\" (preço da base não conta)",
+      s1.cells[0] === "ECOLAB NT210" && !s1.warn && s1.opts.join("|") === "ECOLAB NT210|ECOLAB NT300|ECOLAB NT810", s1);
+    var s2 = await sLoad("NT810");
+    check("S2 NT810 já escolhida (SAPORE/Mensal): é a exibida, com a combinação gravada",
+      s2.cells.slice(0, 3).join("|") === "ECOLAB NT810|SAPORE|Mensal" && !s2.warn, s2);
+    check("S3 a escolhida fica no topo da lista", s2.opts[0] === "ECOLAB NT810" && s2.opts.length === 3, s2.opts);
+    var s4 = await sLoad("NT300");
+    Sw.shadowRoot.querySelector("tr.dt-subgroup-row .cell-dropdown").click();
+    Array.prototype.find.call(Sw.shadowRoot.querySelectorAll(".dt-dropdown-item"), function(i) { return i.textContent === "ECOLAB NT210"; })
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    Sw.shadowRoot.querySelector("tr.dt-subgroup-row .cell-dropdown").click();
+    var s4opts = Array.prototype.map.call(Sw.shadowRoot.querySelectorAll(".dt-dropdown-item"), function(i) { return i.textContent; });
+    Sw._closeDropdown();
+    check("S4 ao ver outra máquina, a escolhida continua no topo marcada \"com valor\"",
+      s4.opts[0] === "ECOLAB NT300" && s4opts[0] === "ECOLAB NT300  — com valor", { antes: s4.opts, depois: s4opts });
 
     // ── R ─────────────────────────────────────────────────────────
     // Correções da revisão para produção

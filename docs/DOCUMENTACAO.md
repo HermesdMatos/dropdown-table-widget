@@ -28,7 +28,7 @@
 | **Principais regras** | Membro padrão **NÃO APLICAVEL** em células sem valor; Responsabilidade **SAPORE** e **CLIENTE** liberam as medidas com os valores da base NÃO APLICÁVEL (desde a v2.16.0; antes CLIENTE gravava 0); **contas bloqueadas** no painel travam as medidas; todas as dimensões em NÃO APLICÁVEL bloqueiam as medidas; trocar a combinação **move** o valor (zera a antiga); célula apagada grava **0**; falhas continuam pendentes; troca de contexto descarta pendências com aviso; exclusão de conta com valor é bloqueada. |
 | **Pontos críticos** | A gravação depende de uma **Tabela de planejamento na story** filtrada no mesmo contexto do widget; IDs e hierarquias das dimensões (`writeHierarchies`); nomes `RESPONSABILIDADE`/`CLIENTE` e `NÃO APLICAVEL` como regras padrão; integridade (hash) do JSON na publicação; formato de endereço com separadores `\|~\|`, `\|\|\|`, `§`, `###`. |
 | **Dependências** | SAC (API de Custom Widget, bindings, `getMembers`), API de planejamento da Tabela (`setUserInput`, `submitData`) e do modelo (`createMembers`, `deleteMembers`) nos scripts da story. Hospedagem dos arquivos: jsDelivr (tag fixa) ou pacote JSON + zip hospedado no próprio SAC. |
-| **Status** | v2.16.0 em desenvolvimento: CLIENTE editável como SAPORE (RN-10/RN-31) e contas bloqueadas (RN-33). 89 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
+| **Status** | v2.16.0 em desenvolvimento: CLIENTE editável como SAPORE (RN-10/RN-31), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 93 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
 
 ---
 
@@ -87,7 +87,7 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 | `tools/release-prod.js` | Gera o JSON de produção apontando para uma tag (jsDelivr). | — |
 | `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Presente na pasta; **ainda não versionado** no momento desta documentação. Saída em `dist/` (ignorada pelo git). |
 | `test/server.js` | Servidor local de testes (porta 5180). | — |
-| `test/harness.html` | 89 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
+| `test/harness.html` | 93 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
 | `tools/run-tests.js` | Sobe o servidor de testes e roda o harness num Chrome/Edge headless; sai com erro se algum teste falhar. | Usado pelo CI (`.github/workflows/tests.yml`). |
 | `test/mock-binding.js` | Simula os bindings e a DataSource do SAC. | Dados fictícios (C1, C2, Ana, Bruno, QTDE, CUSTO). |
 | `test/coexist.html` | Verifica PROD + DEV carregados na mesma página. | — |
@@ -1314,7 +1314,7 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 | RN-22 | Número pt-BR | Edição de medida | `1.593,95`=1593.95; `1.500`=1500; inválido=0; vazio = apagar | Valor canônico | `_parseLocaleNumber`, `_onMeasureChange` |
 | RN-23 | Validação de nova conta | Diálogo Adicionar membro | ID/descrição/grupo em maiúsculas; ID obrigatório, só `A-Z 0-9 _ . -`, sem duplicidade nas contas do binding; descrição obrigatória; grupo opcional (pai fora da lista gera aviso, mas é aceito) | `onAddMemberRequested` só com dados válidos | `_bindModal` |
 | RN-24 | Bloqueio de exclusão | Excluir membro | Bloqueia se a conta tem medida ≠ 0 no binding atual ou se é pai de outras contas; senão pede confirmação | `onDeleteMemberRequested` só após confirmar | `_openDeleteConfirm`, `_bindDeleteConfirm` |
-| RN-25 | Subgrupo de netos | Modo explícito; subgrupo com 2+ contas folha e sem subgrupos aninhados | Uma linha com dropdown das contas; padrão: escolha da sessão → conta com valor → 1ª; 2+ com valor: ⚠ | Só visualização (nada é movido) | `_render`, `_renderSubgroupSelect` |
+| RN-25 | Subgrupo de netos | Modo explícito; subgrupo com 2+ contas folha e sem subgrupos aninhados | Uma linha com dropdown das contas; padrão: escolha da sessão → conta já escolhida → 1ª; as já escolhidas ficam no topo da lista; 2+ escolhidas: ⚠. Com a regra de liberação, escolhida = combinação real gravada (a base NÃO APLICÁVEL não conta); sem ela, conta com valor ≠ 0 | Só visualização (nada é movido) | `_render`, `_renderSubgroupSelect` |
 | RN-26 | Rótulos de nó não são seleção | Legado: seleção de RESPONSAVEL, Periodos, FONTE, ... | Ignora e restaura o valor anterior | Não grava nó | `_isPlaceholderSelection` |
 | RN-27 | Bloqueios só no modo sem script | Modo legado | RN-10 e RN-11 não travam a tela (a gravação ainda aplica RN-10) | Compatibilidade | `_getRowLockState` |
 | RN-28 | Delete com células selecionadas | Tecla Delete com seleção de células de medida | Dispara `onCellsDeleteRequested`; o widget não apaga | Tratamento cabe ao script | `_bindSelectionKeys`, `_dispatchCellsDelete` |
