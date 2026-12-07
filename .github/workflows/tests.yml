@@ -1,0 +1,26 @@
+name: Testes
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sintaxe dos arquivos do widget
+        run: |
+          node --check dropdown-table-widget-v2.js
+          node --check style-panel.js
+          node -e "JSON.parse(require('fs').readFileSync('dropdowntable.json','utf8')); JSON.parse(require('fs').readFileSync('dropdowntable-dev.json','utf8'))"
+      - name: Testes no Chrome headless
+        run: node tools/run-tests.js
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
