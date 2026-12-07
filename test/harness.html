@@ -48,7 +48,7 @@
 <div class="widget-box"><dropdowntable-widget id="wL" style="display:block;width:900px;height:200px"></dropdowntable-widget></div>
 <h2>N — netos: uma linha com dropdown dos filhos do subgrupo</h2>
 <div class="widget-box"><dropdowntable-widget id="wN" style="display:block;width:900px;height:220px"></dropdowntable-widget></div>
-<h2>C — modo legado (setRowValues + setDropdownOptions, como hoje em produção)</h2>
+<h2>R e P — regras de negócio (bloqueios, liberação e base NÃO APLICÁVEL)</h2>
 <div class="widget-box"><dropdowntable-widget id="wR" style="display:block;width:900px;height:200px"></dropdowntable-widget></div>
 <div class="widget-box"><dropdowntable-widget id="wR2" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
 <div class="widget-box"><dropdowntable-widget id="wP1" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
@@ -58,7 +58,6 @@
 <div class="widget-box"><dropdowntable-widget id="wP5" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
 <div class="widget-box"><dropdowntable-widget id="wP6" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
 <div class="widget-box"><dropdowntable-widget id="wP7" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
-<div class="widget-box"><dropdowntable-widget id="wC" style="display:block;width:900px;height:220px"></dropdowntable-widget></div>
 
 <script src="/mock-binding.js"></script>
 <script src="/dropdown-table-widget-v2.js"></script>
@@ -677,14 +676,6 @@
       p10Free && p10.join() === ["PERIODICIDADE=NA,RESPONSABILIDADE=NA:CUSTO=0", "PERIODICIDADE=NA,RESPONSABILIDADE=NA:QTDE=0"].concat(BASE_SAP).sort().join(),
       { livre: p10Free, writes: p10 });
 
-    // ── C ─────────────────────────────────────────────────────────
-    var C = document.getElementById("wC");
-    setup(C, { childrenBinding: M.childrenBinding() });
-    C.setRowValues(JSON.stringify({ "[CONTA].[H1].&[C2]": "[CONTA].[H1].&[C2]|" + M.PER + "[MENSAL]|" + M.RESP + "[BRUNO]" }));
-    await tick();
-    check("C1 legado: setRowValues continua funcionando", rowCells(C, 2).join("|") === "Conta 2|MENSAL|BRUNO|50,00", rowCells(C, 2));
-    var optsLeg = openOptions(C, 2, 0); C._closeDropdown();
-    check("C2 legado: opções acham os filhos pelo nó do binding", optsLeg.join(",") === "Mensal,Anual", optsLeg);
   } catch (e) {
     check("Erro inesperado no teste", false, String(e && e.stack || e));
   }

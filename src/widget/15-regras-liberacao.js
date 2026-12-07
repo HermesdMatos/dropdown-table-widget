@@ -1,10 +1,10 @@
 // Parte da classe DropdownTableWidget: Regras: base NÃO APLICÁVEL, liberação, CLIENTE, bloqueios. O build junta as partes em dropdown-table-widget-v2.js. // build:remove-line
 class DropdownTableWidget extends HTMLElement { // build:remove-line
   // ─── Base NÃO APLICÁVEL + liberação (painel → "Liberação e base NÃO APLICÁVEL") ───
-  // Regra ativa só no modo sem script e quando a dimensão configurada é um dropdown do binding.
+  // Regra ativa quando a dimensão configurada é um dropdown do binding.
   // Retorna {key: "dimensions_N", dim: "RESPONSABILIDADE", members: ["SAPORE"]} ou null.
   _gateConfig() {
-    if (!this._metadata || !this._metadata.feeds || !this._isExplicitDropdownMode()) { return null; }
+    if (!this._metadata || !this._metadata.feeds) { return null; }
     var count = this._metadata.feeds.dimensions.values.length;
     for (var dim in (this._baseCopyMembers || {})) {
       for (var i = 1; i < count; i++) {
@@ -253,16 +253,14 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
   //               de liberação (ex: RESPONSABILIDADE) em NÃO APLICÁVEL — a linha mostra a base
   //               pré-definida, travada
   //  "account"  → conta marcada em "Contas bloqueadas" no painel: medidas travadas mostrando o
-  //               valor atual; os dropdowns continuam editáveis (vale também fora do modo sem script)
+  //               valor atual; os dropdowns continuam editáveis
   _getRowLockState(rowIndex, gate) {
     if (!this._data || !this._data[rowIndex]) { return ""; }
     var state = "";
-    if (this._isExplicitDropdownMode()) {
-      var addr = this._buildRowAddrObj(rowIndex, null, true);
-      if (this._isNoValueAddress(this._addrToPairsList(addr))) { state = "noValue"; }
-      else if (gate) { state = this._gateBlocks(addr, gate) ? "noDims" : ""; }
-      else { state = this._isBaseAddress(addr, null, this._data[rowIndex]) ? "noDims" : ""; }
-    }
+    var addr = this._buildRowAddrObj(rowIndex, null, true);
+    if (this._isNoValueAddress(this._addrToPairsList(addr))) { state = "noValue"; }
+    else if (gate) { state = this._gateBlocks(addr, gate) ? "noDims" : ""; }
+    else { state = this._isBaseAddress(addr, null, this._data[rowIndex]) ? "noDims" : ""; }
     if (state === "" && this._isLockedAccountRow(rowIndex)) { state = "account"; }
     return state;
   }

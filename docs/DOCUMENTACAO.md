@@ -1,6 +1,6 @@
 # Documentação do Projeto — Dropdown Table Widget (SAP Analytics Cloud)
 
-> Versão documentada: **v2.16.1** (tag `v2.16.1`). A v2.16.1 tem o mesmo comportamento da v2.16.0; muda só a organização do código (Fase 3: `src/widget/` + build).
+> Versão documentada: **v2.17.0** (branch `dev`). Em relação à v2.16.1 (produção), remove as funções de script antigas `setDropdownDimensions`, `setDropdownOptions`, `setRowValues` (e os `get` correspondentes) e o modo por script; o resto do comportamento é o mesmo.
 > Fonte única: este `.md`. O `.pdf` e o `.docx` são gerados por `node tools/build-docs.js` — não edite os dois à mão.
 > Base: código real do repositório (`dropdown-table-widget-v2.js`, `style-panel.js`, `dropdowntable.json`, `tools/`, `test/`) e `README.md`.
 > As referências de linha (`#Lnnn`) valem para a v2.15.0 e mudam com o tempo: procure sempre pelo **nome da função**.
@@ -29,7 +29,7 @@
 | **Principais regras** | Membro padrão **NÃO APLICAVEL** em células sem valor; Responsabilidade **SAPORE** e **CLIENTE** liberam as medidas com os valores da base NÃO APLICÁVEL (desde a v2.16.0; antes CLIENTE gravava 0); **contas bloqueadas** no painel travam as medidas; todas as dimensões em NÃO APLICÁVEL bloqueiam as medidas; trocar a combinação **move** o valor (zera a antiga); célula apagada grava **0**; falhas continuam pendentes; troca de contexto descarta pendências com aviso; exclusão de conta com valor é bloqueada. |
 | **Pontos críticos** | A gravação depende de uma **Tabela de planejamento na story** filtrada no mesmo contexto do widget; IDs e hierarquias das dimensões (`writeHierarchies`); nomes `RESPONSABILIDADE`/`CLIENTE` e `NÃO APLICAVEL` como regras padrão; integridade (hash) do JSON na publicação; formato de endereço com separadores `\|~\|`, `\|\|\|`, `§`, `###`. |
 | **Dependências** | SAC (API de Custom Widget, bindings, `getMembers`), API de planejamento da Tabela (`setUserInput`, `submitData`) e do modelo (`createMembers`, `deleteMembers`) nos scripts da story. Hospedagem dos arquivos: jsDelivr (tag fixa) ou pacote JSON + zip hospedado no próprio SAC. |
-| **Status** | v2.16.1 na `main` (tag `v2.16.1`): mesma funcionalidade da v2.16.0, com o código em `src/widget/`. Funcionalidades da v2.16.0: CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 98 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
+| **Status** | v2.17.0 na `dev`, em validação no SAC: sem as funções de script antigas (nenhuma story de produção as usa). Produção: v2.16.1 (`main`, tag `v2.16.1`), com o código em `src/widget/`. Funcionalidades da v2.16.0: CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 98 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
 
 ---
 
@@ -89,7 +89,7 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 | `tools/release-prod.js` | Gera o JSON de produção apontando para uma tag (jsDelivr). | — |
 | `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Produção (tag) sai em `releases/sac/` (versionado); DEV (`--dev`) sai em `dist/` (ignorada pelo git). |
 | `test/server.js` | Servidor local de testes (porta 5180). | — |
-| `test/harness.html` | 98 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
+| `test/harness.html` | 96 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
 | `tools/run-tests.js` | Sobe o servidor de testes e roda o harness num Chrome/Edge headless; sai com erro se algum teste falhar. | Usado pelo CI (`.github/workflows/tests.yml`). |
 | `test/mock-binding.js` | Simula os bindings e a DataSource do SAC. | Dados fictícios (C1, C2, Ana, Bruno, QTDE, CUSTO). |
 | `test/coexist.html` | Verifica PROD + DEV carregados na mesma página. | — |
@@ -326,7 +326,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     V0(["Célula de dimensão i da linha"]) --> V1["cId/cLbl = célula do binding principal"]
-    V1 --> V2{"_getRowValue: setRowValues ou valuesBinding tem valor para a conta?"}
+    V1 --> V2{"_getRowValue: valuesBinding tem valor para a conta?"}
     V2 -- "sim" --> V3["Usa o valor gravado"]
     V2 -- "não" --> V4
     V3 --> V4{"Há seleção local (pendente) ou salva nesta sessão?"}
@@ -343,9 +343,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    O0(["Opções da dimensão feedKey"]) --> O1{"setDropdownOptions (script) tem opções?"}
-    O1 -- "sim" --> R1(["Usa as do script"])
-    O1 -- "não" --> O2{"childrenBinding tem filhos de algum ID da célula?"}
+    O0(["Opções da dimensão feedKey"]) --> O2{"childrenBinding tem filhos de algum ID da célula?"}
     O2 -- "sim" --> R2(["Filhos do childrenBinding"])
     O2 -- "não" --> O3{"getMembers() da DataSource carregou?"}
     O3 -- "sim" --> R3(["Lista completa (sem #, ROOT e nós)"])
@@ -758,7 +756,7 @@ Destino: modelo de planejamento → SAC atualiza os bindings → widget redesenh
   - `_submit` dispara `propertiesChanged` com as 5 cores próprias e o `styleConfig` completo.
 - **Saídas:** `propertiesChanged` com `headerColor`, `headerTextColor`, `selectedRowColor`, `hoverRowColor`, `tableTextColor`, `styleConfig`.
 - **Seções do painel:** Título da Tabela, Alinhamento, Cores (padrão SAP Horizon), Fonte, Propriedades tabela (altura, largura), Dropdowns (validação de dados), Gravação (Salvar), botões **Restaurar padrão SAP Horizon** e **Aplicar**.
-- **Observação:** o texto do painel diz "Nenhuma marcada = comportamento antigo (por script)". No código (`_isExplicitDropdownMode`), **sem nenhuma marcada e sem configuração por script, todas as dimensões depois da conta viram dropdown**. O comportamento antigo só vale se a story chamar `setDropdownDimensions`, `setRowValues` ou `setDropdownOptions`.
+- **Observação:** sem nenhuma dimensão marcada, **todas as dimensões depois da conta viram dropdown** (`_isDropdownDimension`).
 
 #### Conteúdo do `styleConfig`
 
@@ -836,7 +834,7 @@ O código da story **não está no repositório**. Os scripts abaixo são os doc
 - O widget dispara, mas **o tratamento na story não foi identificado no código analisado**. Em particular, `onCellsDeleteRequested` **não apaga nada sozinho**: o widget só envia a lista de células selecionadas.
 
 #### Scripts legados
-- 💬 **Informado em sessão:** a story antiga chamava `Funcao_Despesas.carregarValoresDimensoes()` e funções como `setDropdownOptions`/`setRowValues`. O widget mantém compatibilidade (modo legado), mas o conteúdo desses scripts **não foi identificado no código analisado**.
+- 💬 **Informado em sessão:** a story antiga chamava `Funcao_Despesas.carregarValoresDimensoes()` e funções como `setDropdownOptions`/`setRowValues`. Essas funções foram **removidas na v2.17.0** (confirmado que nenhuma story de produção as chama).
 
 ### 8.2 Scripts do repositório (Node.js)
 Ver seção 7.4 (`tools/`) e 7.5 (`test/`).
@@ -864,9 +862,6 @@ Ver seção 7.4 (`tools/`) e 7.5 (`test/`).
 | `clearMeasureInput()` | não | — | Limpa no DOM e em `_localMeasures` a última medida editada (não remove a pendência). |
 | `getSelectedCellData()` / `getPreviousCellData()` | sim / não | JSON | Última e penúltima seleção de dropdown. |
 | `getOldRowAddrStr()` / `getNewRowAddrStr()` | não | string | Endereço antes/depois da última troca. |
-| `setDropdownDimensions(json)` / `getDropdownDimensions()` | sim | — / JSON | **Legado**: feeds que viram dropdown. |
-| `setDropdownOptions(json)` / `getDropdownOptions()` | sim | — / JSON | **Legado**: opções por feed (`[{dimensionKey, options}]`). Prioridade máxima nas opções. |
-| `setRowValues(json)` | não | — | **Legado**: `{conta: "conta\|dim1\|dim2"}`. Prioridade sobre o `valuesBinding`. Limpa `_savedSelections`. |
 | `setMeasureLabels(json)` / `getMeasureLabels()` | não | — / JSON | Rótulos das colunas de medida (sobrepõem os do binding). |
 | `setDimensionFilter(dim, membros)` / `removeDimensionFilter(dim)` | não | — | Repassa ao objeto do binding **somente se** ele expuser esses métodos; caso contrário, não faz nada. |
 | `getActiveFilters()` | não | `"{}"` | Mantido por compatibilidade; sempre `{}`. |
@@ -969,7 +964,7 @@ Observação: casa as colunas pelo índice do feed (dimensions_N) do binding pri
 
 ```text
 Nome: _processValuesBinding  (#L933)
-Objetivo: descobrir a combinação gravada de cada conta (substitui setRowValues / tabela espelho).
+Objetivo: descobrir a combinação gravada de cada conta (substitui a antiga tabela espelho).
 Processamento: casa dimensões dos dois bindings pelo ID real (ou posição) → por conta, linha com maior soma absoluta
                das medidas → _autoRowValuesMap["conta"] = "conta|dim1|dim2" (também pelo ID limpo da conta)
                → _rowValueLabels → _valuesLeaves (opções de último recurso).
@@ -979,16 +974,15 @@ Regra aplicada: RN-03.
 
 ```text
 Nome: _getRowValuesString(accountId) / _getRowValue(rowData, dimIndex)  (#L1015 / #L1024)
-Objetivo: valor gravado da linha. setRowValues (script) tem prioridade sobre o valuesBinding.
+Objetivo: valor gravado da linha, a partir do valuesBinding.
 ```
 
 ### 9.3 Modo e opções
 
 ```text
-Nome: _hasScriptDropdownConfig / _isExplicitDropdownMode / _isDropdownDimension  (#L1033 / #L1046 / #L1051)
-Objetivo: decidir o modo e quais dimensões são dropdown.
-Regra (RN-01): painel com dimensões marcadas → só elas; nada marcado e sem script → todas (exceto a conta);
-               script legado → dropdownDimensions (vazio = todas) e só onde há filhos ou valor gravado.
+Nome: _isDropdownDimension(feedKey)
+Objetivo: decidir quais dimensões são dropdown.
+Regra (RN-01): painel com dimensões marcadas → só elas; nada marcado → todas (exceto a conta).
 ```
 
 ```text
@@ -1068,7 +1062,7 @@ Objetivo: endereço efetivo da linha {dimensãoReal: membro}.
 Ordem (cada etapa sobrescreve a anterior):
   1. conta (dimensions_0);
   2. folhas que o próprio binding traz na linha (só se a linha tem dado; nunca nó nem "#");
-  3. valor gravado (setRowValues / valuesBinding);
+  3. valor gravado (valuesBinding);
   4. seleções salvas nesta sessão (+ locais, se includeLocalSelections);
   5. modo explícito: dimensões de dropdown ainda vazias recebem o membro padrão (NÃO APLICAVEL);
   6. override (a seleção que está sendo feita).
@@ -1293,12 +1287,12 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 
 | ID | Descrição | Condição | Comportamento | Resultado | Onde |
 |---|---|---|---|---|---|
-| RN-01 | Quais dimensões viram lista | Painel com dimensões marcadas / nada marcado e sem script / script legado | Só as marcadas / todas depois da conta / as de `setDropdownDimensions` (só onde há filhos ou valor gravado) | Colunas com dropdown | `_isExplicitDropdownMode`, `_isDropdownDimension`, `_render` |
+| RN-01 | Quais dimensões viram lista | Painel com dimensões marcadas / nada marcado | Só as marcadas / todas depois da conta | Colunas com dropdown | `_isDropdownDimension`, `_render` |
 | RN-02 | Membro padrão em célula sem valor | Modo explícito, dimensão de dropdown sem valor gravado nem seleção, e célula vazia / linha sem dado / célula é nó | Mostra e usa no endereço o membro `emptyDefaultLabel` (padrão `NÃO APLICAVEL`, comparação sem acento/caixa) | Linha nasce em NÃO APLICÁVEL; vazio no painel = "Selecionar..." | `_getDefaultMember`, `_render`, `_buildRowAddrObj` |
-| RN-03 | Valor gravado da conta | `valuesBinding` configurado (ou `setRowValues`) | Por conta, a combinação de **maior soma absoluta** das medidas; `setRowValues` tem prioridade; "#" vira vazio | Dropdowns mostram a combinação gravada | `_processValuesBinding`, `_getRowValuesString` |
+| RN-03 | Valor gravado da conta | `valuesBinding` configurado | Por conta, a combinação de **maior soma absoluta** das medidas; "#" vira vazio | Dropdowns mostram a combinação gravada | `_processValuesBinding`, `_getRowValuesString` |
 | RN-04 | Uma linha por conta | Binding traz várias linhas por conta (nós, folhas, zeros) | Prioridade: com dado → valor ≠ 0 → mais folhas → igual à seleção salva na sessão → maior valor. Sem dado: a de menos folhas (o nó) | Uma linha exibida por conta | `_render` (`bestRowByDim0`) |
 | RN-05 | Alerta de múltiplas combinações | Conta com 2+ combinações completas com valor ≠ 0 | Ícone ⚠ ao lado da conta com a contagem | Usuário corrige dados inconsistentes | `_render` (`_multiComboAccounts`) |
-| RN-06 | Origem das opções | Sempre | `setDropdownOptions` → `childrenBinding` → `getMembers()` → filhos no binding → membros vistos | Lista de opções | `_resolveDropdownOptions` |
+| RN-06 | Origem das opções | Sempre | `childrenBinding` → `getMembers()` → filhos no binding → membros vistos | Lista de opções | `_resolveDropdownOptions` |
 | RN-07 | Opções inválidas | Membro `#`, `ROOT` (exato) ou nó | Excluído da lista | Só membros selecionáveis | `_loadDataSourceMembers`, `_openDropdown`, `_indexBindingMembers` |
 | RN-08 | Mover valor na troca de combinação | Usuário troca uma dimensão | Cada medida com valor vai para a nova combinação e a antiga recebe o valor para apagar; linha sem valor nenhum só registra a escolha (`noMove`) | Sem valores duplicados em duas combinações | `_registerDropdownMove`, `_buildWriteList` |
 | RN-09 | Encadear trocas | Várias trocas seguidas na mesma linha/medida | A→B seguido de B→C vira A→C; edições repetidas atualizam o valor | Uma gravação por destino | `_addPendingChange` |
@@ -1309,7 +1303,7 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 | RN-14 | Hierarquia da gravação | `writeHierarchies` com `DIM=HIER` | Membro reescrito como `[DIM].[HIER].&[ID]` | Membro compatível com a Tabela de gravação | `_addrToPairs` |
 | RN-15 | Gravações únicas | Mesma medida e combinação em várias pendências | Uma gravação; "apagar o antigo" não sobrescreve um valor novo no mesmo endereço | Sem conflito de valores | `_buildWriteList` (`put`, `onlyIfAbsent`) |
 | RN-16 | Falha continua pendente | Script chama `setWriteResult(i, false)` | Após `clearPendingChanges`, a pendência fica, a linha fica vermelha e aparece aviso | Usuário corrige e salva de novo | `setWriteResult`, `clearPendingChanges`, `_render` |
-| RN-17 | Seleção salva vale até o modelo atualizar | Após `clearPendingChanges` | Seleções gravadas vão para `_savedSelections` e prevalecem até o `valuesBinding` mudar ou `setRowValues` ser chamado | Tela não "volta" ao valor antigo antes do refresh | `clearPendingChanges`, `_processValuesBinding`, `setRowValues` |
+| RN-17 | Seleção salva vale até o modelo atualizar | Após `clearPendingChanges` | Seleções gravadas vão para `_savedSelections` e prevalecem até o `valuesBinding` mudar | Tela não "volta" ao valor antigo antes do refresh | `clearPendingChanges`, `_processValuesBinding` |
 | RN-18 | Troca de contexto descarta pendências | Binding com conteúdo diferente fora da janela pós-save (ex.: outro cliente) | Limpa o estado; se havia pendências, aviso + `onPendingChangesDiscarded {count}` | Não grava alterações de um cliente em outro | `_processDataBinding`, `_resetLocalState` |
 | RN-19 | Janela pós-save | Após `clearPendingChanges` | Os próximos 2 bindings em até 15s não contam como troca de contexto | O refresh do save não descarta nada | `clearPendingChanges`, `_processDataBinding` |
 | RN-20 | Salvar uma vez por clique | Clique em Salvar | Novos cliques ignorados por 10s ou até `clearPendingChanges` | Sem gravação duplicada | `_bindSaveButton` |
@@ -1319,13 +1313,13 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 | RN-24 | Bloqueio de exclusão | Excluir membro | Bloqueia se a conta tem medida ≠ 0 no binding atual ou se é pai de outras contas; senão pede confirmação | `onDeleteMemberRequested` só após confirmar | `_openDeleteConfirm`, `_bindDeleteConfirm` |
 | RN-25 | Subgrupo de netos | Modo explícito; subgrupo com 2+ contas folha e sem subgrupos aninhados | Uma linha com dropdown das contas; padrão: conta aberta nesta sessão (zerada na troca de cliente/contexto) → conta já escolhida → 1ª; as já escolhidas ficam no topo da lista; 2+ escolhidas: ⚠. Com a regra de liberação, escolhida = combinação real gravada (a base NÃO APLICÁVEL não conta); sem ela, conta com valor ≠ 0 | Só visualização (nada é movido) | `_render`, `_renderSubgroupSelect` |
 | RN-26 | Rótulos de nó não são seleção | Legado: seleção de RESPONSAVEL, Periodos, FONTE, ... | Ignora e restaura o valor anterior | Não grava nó | `_isPlaceholderSelection` |
-| RN-27 | Bloqueios só no modo sem script | Modo legado | RN-10 e RN-11 não travam a tela (a gravação ainda aplica RN-10) | Compatibilidade | `_getRowLockState` |
+| RN-27 | ~~Bloqueios só no modo sem script~~ | Removida na v2.17.0 junto com o modo por script: os bloqueios valem sempre | — | — | `_getRowLockState` |
 | RN-28 | Delete com células selecionadas | Tecla Delete com seleção de células de medida | Dispara `onCellsDeleteRequested`; o widget não apaga | Tratamento cabe ao script | `_bindSelectionKeys`, `_dispatchCellsDelete` |
 | RN-29 | Base NÃO APLICÁVEL pré-definida | Regra `baseCopyMembers` ativa (padrão `RESPONSABILIDADE=SAPORE`) e a dimensão existe entre os dropdowns | A combinação toda em NÃO APLICÁVEL (gravada por uma Data Action) aparece com as medidas travadas mostrando seus valores | Usuário vê o valor sugerido antes de decidir | `_gateConfig`, `_isBaseAddress`, `_getRowLockState` |
 | RN-30 | Responsabilidade primeiro | Mesma regra; Responsabilidade em NÃO APLICÁVEL | Demais dropdowns da linha travados ("Escolha … primeiro"); voltar a Responsabilidade para NÃO APLICÁVEL leva as demais junto | Preenchimento em ordem | `_applyRowLock`, `_isDropdownLocked`, `_resetDropdownsToDefault` |
 | RN-31 | Copiar da base, nunca gravar nela | Troca a partir da base (SAPORE, CLIENTE ou outro) ou volta para ela | A base nunca é destino nem é zerada: SAPORE recebe os valores (cópia) e fica editável; CLIENTE (membro em `zeroStartMembers`) começa com 0 e fica editável (RN-34); membro em `noValueMembers` recebe 0 travado; voltar para a base só zera a combinação anterior e mostra os valores da base | Valores pré-definidos sempre preservados | `_buildWriteList` (`protectBase`), `_showBaseValues` |
 | RN-32 | Prioridade de exibição com base | Regra ativa e a conta tem base + combinações gravadas | Combinação real ≠ 0 → membro "não recebe valor" (CLIENTE) → base → zeradas; a seleção salva na sessão vem antes; a base não conta para o ⚠ | Mostra a combinação escolhida pelo usuário | `_comboRank`, `_render` (`bestRowByDim0`), `_processValuesBinding` |
-| RN-33 | Contas bloqueadas | Conta (1ª dimensão, por ID limpo) marcada em "Contas bloqueadas" no painel; vale também no modo legado | Medidas travadas mostrando o valor atual ("Conta bloqueada para edição"); dropdowns continuam editáveis e a troca de combinação ainda move os valores; não herda (bloquear um grupo não bloqueia as subcontas); nos netos vale para a conta escolhida na linha do subgrupo | Contas que o usuário não pode valorar | `_isLockedAccountRow`, `_getRowLockState` (`account`), `_applyRowLock`, `_publishAvailableAccounts` |
+| RN-33 | Contas bloqueadas | Conta (1ª dimensão, por ID limpo) marcada em "Contas bloqueadas" no painel | Medidas travadas mostrando o valor atual ("Conta bloqueada para edição"); dropdowns continuam editáveis e a troca de combinação ainda move os valores; não herda (bloquear um grupo não bloqueia as subcontas); nos netos vale para a conta escolhida na linha do subgrupo | Contas que o usuário não pode valorar | `_isLockedAccountRow`, `_getRowLockState` (`account`), `_applyRowLock`, `_publishAvailableAccounts` |
 | RN-34 | Membro que começa com 0 | Troca de dropdown que **entra** num membro de `zeroStartMembers` (padrão `RESPONSABILIDADE=CLIENTE`), exceto se ele também estiver em `noValueMembers` | Todas as medidas da linha vão para 0 (inclusive as vazias) e ficam editáveis; o valor digitado é gravado. A combinação antiga é zerada só nas medidas que tinham valor. Trocar outra dimensão com o membro já escolhido move o valor digitado (não zera de novo) | Responsabilidade do cliente = 0 por padrão, com exceções possíveis | `_entersZeroStart`, `_registerDropdownMove`, `_showZeroValues` |
 
 ---
@@ -1355,7 +1349,7 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 | `RESPONSABILIDADE` | Dimensão de dropdown | Regra padrão `noValueMembers` | Membro `CLIENTE` = não recebe valor | **Alto**: muda o valor gravado (0) e trava a linha. |
 | `PERIODICIDADE` | Dimensão de dropdown | Exemplo de `writeHierarchies` (`Periodos_H1`); placeholder `Periodos` | Hierarquia de gravação | Médio: hierarquia errada → gravação em membro errado/inválido. |
 | `FONTE_DA_INFORMACAO` (💬 visto no painel durante a sessão; placeholder `FONTE`) | Dimensão de dropdown | Painel → Dropdowns | — | Médio. |
-| `RESPONSAVEL` (placeholder do legado) | Rótulo de nó no modo legado | `_isPlaceholderSelection` | — | Baixo (legado). |
+| `RESPONSAVEL` (placeholder) | Rótulo de nó usado como placeholder | `_isPlaceholderSelection` | — | Baixo (legado). |
 | Cliente (💬 Input Control) | Contexto | Filtro da story | Trocar o cliente muda o binding | **Alto**: dispara RN-18 (descarte de pendências); a Tabela de gravação precisa do mesmo filtro. |
 | Versão / Data (💬) | Contexto | Filtros do binding e da Tabela | — | **Alto**: filtros diferentes entre binding e Tabela geram valores somados/errados (💬 caso "525 vs 262,5"). |
 | `@MeasureDimension` | Medida na gravação | Script de save | — | Recebe `getWriteMeasureId(i)`. |
@@ -1432,7 +1426,7 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 
 | Grupo | Propriedades |
 |---|---|
-| Configuração | `styleConfig`, `dropdownOptions`, `dropdownDimensions`, `availableDimensions` (publicada pelo widget) |
+| Configuração | `styleConfig`, `availableDimensions` (publicada pelo widget) |
 | Estilo | `headerColor`, `headerTextColor`, `selectedRowColor`, `hoverRowColor`, `tableTextColor`, `dropdownHighlightColor`, `rowHeight`, `colWidth`, `fontFamily`, `fontSize`, `width`, `height` |
 | Saída de edição | `pendingChanges`, `measureChangeValue`, `changedValue`, `measureChangeMeasureId`, `measureChangeRowIndex`, `measureChangeAddrStr`, `selectedCellData` |
 | Membros | `lastAddMemberRequest`, `newMemberId`, `newMemberDescription`, `newMemberParentId`, `deleteMemberId`, `deleteMemberDimensionId` |
@@ -1535,7 +1529,6 @@ flowchart TD
 | 🟠 | **Heurística numérica** (`1.500` = 1500) | Entrada `10.500` vira 10500, não 10,5. |
 | 🟠 | **Zeros gravados** | "Apagar" grava 0; zeros acumulam no modelo e podem afetar o desempate entre combinações. |
 | 🟠 | **`getMembers` (limite 2000, sem parentId)** | Dimensões grandes ficam incompletas; nós só são excluídos se aparecerem nos bindings. |
-| 🟠 | **Modo legado** | Qualquer chamada a `setDropdownDimensions`/`setRowValues`/`setDropdownOptions` muda o comportamento (bloqueios e netos deixam de valer). |
 | 🟠 | **Textos do contrato divergentes do código** | `getDeleteMemberId` (retorna ID limpo), `measureChangeAddrStr` (formato real `\|~\|`), `dimensionFilter*`, hint do painel. Podem induzir erro em scripts novos. |
 | 🟢 | Estilos e cores | Isolados em variáveis CSS e no painel. |
 | 🟢 | Ferramentas e testes | Não afetam a execução no SAC. |
@@ -1550,7 +1543,7 @@ flowchart TD
 | "Identifier ... has already been declared" | PROD e DEV com código fora da IIFE (versões antigas) | Console | Usar versões ≥ v2.13 (IIFE + `?tag=`). |
 | Tabela mostra "Carregando..." | `myDataBinding` sem `state: success`, sem metadata/data | Builder do widget; modo diagnóstico | Corrigir o binding. |
 | "Nenhum dado disponível" | Binding vazio (filtros) | Filtros da story / Input Control | Ajustar filtros. |
-| Dropdown não aparece numa dimensão | Painel marcou outras dimensões; ou story em modo legado | Painel → Dropdowns; scripts da story chamando `set*` | Marcar a dimensão / remover scripts legados. |
+| Dropdown não aparece numa dimensão | Painel marcou outras dimensões | Painel → Dropdowns | Marcar a dimensão. |
 | Lista com "Sem opções..." | Sem `childrenBinding`, `getMembers` indisponível e nenhum membro visto | Modo diagnóstico (`getMembers: ...`) | Configurar `childrenBinding` ou `valuesBinding`. |
 | Lista mostra nós/pais | Nó não aparece em nenhum binding (getMembers não traz parentId) | `_bindingNodeIds` no diagnóstico | Incluir o nível pai no binding ou usar `childrenBinding`. |
 | Célula mostra "Selecionar..." em vez de NÃO APLICÁVEL | Membro padrão não existe nas opções ou campo vazio no painel | Painel → Valor inicial; opções da dimensão | Ajustar o texto (comparação ignora acento/caixa). |
@@ -1680,7 +1673,7 @@ flowchart TD
 - **Chaves de estado:** seleções usam o ID da conta (estável); medidas locais usam o `rowIndex` (🔎 estável enquanto o binding não muda; mudanças fora da janela pós-save limpam o estado).
 - **Hospedagem:** jsDelivr com tag fixa (imutável) ou pacote hospedado no SAC (`release-sac.js`, URLs relativas). O GitHub Pages não é mais usado pela produção.
 - **Integridade:** o hash é calculado sobre o arquivo **no git** (`git show`), porque `core.autocrlf=true` altera os bytes da cópia local.
-- **Itens mantidos por compatibilidade:** binding `dataSource`, `getActiveFilters`, `clearAllFilters`, `setDropdownDimensions/Options`, `setRowValues`, `getOldRowAddrStr/getNewRowAddrStr`, detail de `onSaveRequested`, `_isPlaceholderSelection`.
+- **Itens mantidos por compatibilidade:** binding `dataSource`, `getActiveFilters`, `clearAllFilters`, `getOldRowAddrStr/getNewRowAddrStr`, detail de `onSaveRequested`, `_isPlaceholderSelection`.
 - **Divergências conhecidas entre textos e código (sem impacto funcional hoje):** descrição de `getDeleteMemberId` ("ID completo", mas retorna o limpo); formato de `measureChangeAddrStr`; `dimensionFilterId/Members` "preenchidos por setDimensionFilter"; hint do painel sobre "Nenhuma marcada"; `_showSaveButton` sempre verdadeiro (não há opção para esconder o Salvar); `fontStyle`/`textDecoration` não enviados pelo painel.
 
 ---
@@ -1703,7 +1696,7 @@ flowchart TD
 | **ID limpo** | Só o `ID` (ex.: `MENSAL`). |
 | **Endereço (addrStr)** | Combinação de membros de uma linha: `DIM\|~\|MEMBRO\|\|\|...`. |
 | **Combinação** | Conjunto de membros das dimensões de dropdown de uma conta. |
-| **Valor gravado** | Combinação já existente no modelo para a conta (via `valuesBinding` ou `setRowValues`). |
+| **Valor gravado** | Combinação já existente no modelo para a conta (via `valuesBinding`). |
 | **Alteração pendente** | Edição ainda não salva (`_pendingChanges`). |
 | **Lista de gravação** | Gravações únicas montadas por `getWriteCount` para o `setUserInput`. |
 | **Valor para apagar** | `deleteValue` (padrão `0`), gravado no lugar de vazio. |
@@ -1711,7 +1704,6 @@ flowchart TD
 | **Conta bloqueada** | Conta marcada no painel (`lockedAccounts`): medidas travadas, dropdowns livres. |
 | **NÃO APLICÁVEL** | Membro padrão de dimensões sem valor (`emptyDefaultLabel`). |
 | **Modo explícito / sem script** | Dropdowns configurados pelo painel ou automáticos, sem scripts de carga. |
-| **Modo legado** | Story que ainda chama `setDropdownDimensions`, `setRowValues` ou `setDropdownOptions`. |
 | **Troca de contexto** | Binding com conteúdo diferente (ex.: outro cliente) fora da janela pós-save. |
 | **Janela pós-save** | Até 2 bindings em 15s após `clearPendingChanges` que não contam como troca de contexto. |
 | **Netos / subgrupo de netos** | Contas filhas de um subgrupo (ex.: máquinas de cartão), mostradas numa linha com seletor. |

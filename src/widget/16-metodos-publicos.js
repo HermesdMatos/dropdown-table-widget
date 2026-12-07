@@ -1,8 +1,6 @@
 // Parte da classe DropdownTableWidget: Métodos públicos chamados pelos scripts da story. O build junta as partes em dropdown-table-widget-v2.js. // build:remove-line
 class DropdownTableWidget extends HTMLElement { // build:remove-line
   // ─── Methods ──────────────────────────────────────────────────
-  setDropdownDimensions(v) { this.dropdownDimensions = v; }
-  getDropdownDimensions() { return this.dropdownDimensions; }
   getLastAddMemberRequest()    { return JSON.stringify(this._lastAddMemberRequest || {}); }
   getDeleteMemberId()          { return this._deleteMemberId          || ""; }
   getDeleteMemberIdClean()      { return this._cleanMemberId(this._deleteMemberId); }
@@ -188,7 +186,7 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
         addrObj[this._dimRealId(bk)] = bcell.id;
       }
     }
-    // Valores gravados: setRowValues (script) ou valuesBinding (Builder) — prevalecem sobre o binding
+    // Valores gravados (valuesBinding do Builder) — prevalecem sobre o binding
     var rvStr = this._getRowValuesString(dim0.id || "");
     if (rvStr) {
       var rparts = rvStr.split("|");
@@ -219,7 +217,7 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
       }
     }
     // Dimensões de dropdown ainda sem valor: membro padrão ("NÃO APLICAVEL") — é o que a célula mostra
-    if (this._isExplicitDropdownMode() && this._metadata.feeds && this._metadata.feeds.dimensions) {
+    if (this._metadata.feeds && this._metadata.feeds.dimensions) {
       var ddCount = this._metadata.feeds.dimensions.values.length;
       for (var ddi = 1; ddi < ddCount; ddi++) {
         var ddKey = "dimensions_" + ddi;
@@ -236,28 +234,6 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     return addrObj;
   }
   getActiveFilters() { return "{}"; } // mantido por compatibilidade com o JSON (sem filtros ativos próprios)
-
-  setDropdownOptions(v) {
-    try {
-      var cfg = JSON.parse(v);
-      this._dropdownOptions = {};
-      for (var i = 0; i < cfg.length; i++) {
-        var item = cfg[i];
-        var opts = [];
-        for (var j = 0; j < item.options.length; j++) {
-          var o = item.options[j];
-          if (typeof o === "string") {
-            opts.push({ value: o, label: o });
-          } else {
-            opts.push({ value: o.value || o.id || o, label: o.label || o.description || o.value || o });
-          }
-        }
-        this._dropdownOptions[item.dimensionKey] = opts;
-      }
-      this._render();
-    } catch(e) { console.error("setDropdownOptions error:", e); }
-  }
-  getDropdownOptions() { return JSON.stringify(this._dropdownOptions); }
 
   setMeasureLabels(v) {
     try { this._measureLabels = JSON.parse(v); this._render(); }
@@ -288,15 +264,5 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     } catch(e) { console.error("removeDimensionFilter error:", e); }
   }
 
-  // Recebe mapeamento {contaId: "contaId|periodoId|fonteId|respId"} e aplica nos dropdowns
-  setRowValues(v) {
-    try {
-      var map = JSON.parse(v);
-      this._rowValuesMap = map;
-      this._savedSelections = {}; // script trouxe os valores atuais do modelo
-      this._debugLog("setRowValues", map);
-      this._render();
-    } catch(e) { console.error("setRowValues error:", e); }
-  }
 
 } // build:remove-line

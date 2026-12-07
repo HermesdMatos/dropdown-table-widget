@@ -379,7 +379,7 @@
 
             <fieldset>
                 <legend>Dropdowns (validação de dados)</legend>
-                <div class="dd-hint">Marque as dimensões que viram lista de seleção em cada linha. Nenhuma marcada = comportamento antigo (por script).</div>
+                <div class="dd-hint">Marque as dimensões que viram lista de seleção em cada linha. Nenhuma marcada = todas as dimensões depois da conta.</div>
                 <div id="dd_dims" class="dd-dims"></div>
                 <table>
                     <tr>

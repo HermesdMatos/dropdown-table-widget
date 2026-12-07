@@ -27,16 +27,6 @@
       "description": "JSON string with style configuration from styling panel",
       "default": "{}"
     },
-    "dropdownOptions": {
-      "type": "string",
-      "description": "JSON array defining options per column: [{dimensionKey, options:[]}]",
-      "default": "[]"
-    },
-    "dropdownDimensions": {
-      "type": "string",
-      "description": "JSON array of dimension feed IDs to render as dropdown e.g. [\"dimensions_1\",\"dimensions_2\"]",
-      "default": "[]"
-    },
     "availableDimensions": {
       "type": "string",
       "description": "Publicado pelo widget: JSON [{key,id,label}] das dimensões do binding — usado pelo painel para montar os checkboxes de Dropdowns.",
@@ -257,40 +247,6 @@
       "parameters": [],
       "body": "return this.newMemberParentId || '';"
     },
-    "setDropdownOptions": {
-      "description": "Define dropdown options per column. Pass array: [{dimensionKey:'dimensions_1', options:['Mensal','Bimestral',...]}]",
-      "parameters": [
-        {
-          "name": "v",
-          "type": "string",
-          "description": "JSON array of {dimensionKey, options[]}"
-        }
-      ],
-      "body": "this.dropdownOptions = v;"
-    },
-    "getDropdownOptions": {
-      "returnType": "string",
-      "description": "Get current dropdown options configuration",
-      "parameters": [],
-      "body": "return this.dropdownOptions || '[]';"
-    },
-    "setDropdownDimensions": {
-      "description": "Define which dimension feed IDs render as dropdown e.g. [\"dimensions_1\",\"dimensions_2\"]",
-      "parameters": [
-        {
-          "name": "val",
-          "type": "string",
-          "description": "JSON array of dimension feed IDs"
-        }
-      ],
-      "body": "this.dropdownDimensions = val;"
-    },
-    "getDropdownDimensions": {
-      "returnType": "string",
-      "description": "Get dropdown dimension config as JSON string",
-      "parameters": [],
-      "body": "return this.dropdownDimensions || '[]';"
-    },
     "getSelectedCellData": {
       "returnType": "string",
       "description": "Get the last selected cell data as JSON string",
@@ -324,16 +280,6 @@
           "name": "dimensionId",
           "type": "string",
           "description": "ID da dimensão SAC"
-        }
-      ]
-    },
-    "setRowValues": {
-      "description": "Define valores pré-selecionados por linha. Formato: {contaId: 'contaId|periodoId|fonteId|respId'}",
-      "parameters": [
-        {
-          "name": "v",
-          "type": "string",
-          "description": "JSON string do mapeamento de valores por linha"
         }
       ]
     },

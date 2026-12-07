@@ -9,7 +9,7 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     var technicalId = this._resolveTechnicalId(dimensionId, memberId, memberLabel);
     var cellWrapper = this._activeCell;
 
-    // Nó de hierarquia / placeholder (modo legado) não é seleção válida: volta o valor anterior
+    // Nó de hierarquia / placeholder não é seleção válida: volta o valor anterior
     if (this._isPlaceholderSelection(memberId, memberLabel, technicalId)) {
       if (cellWrapper) {
         var prev = this._previousCellData || {};
@@ -177,13 +177,12 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     return result;
   }
 
-  // ID técnico do membro ([DIM].[HIER].&[ID]): valor da opção → opções/childrenBinding por
+  // ID técnico do membro ([DIM].[HIER].&[ID]): valor da opção → childrenBinding por
   // rótulo → montado a partir do metadata da dimensão
   _resolveTechnicalId(dimensionId, memberId, memberLabel) {
     var isTechnical = function(id) { return !!id && id.indexOf(".&[") !== -1; };
     if (isTechnical(memberId)) { return memberId; }
     var candidates = [];
-    if (this._dropdownOptions[dimensionId]) { candidates.push(this._dropdownOptions[dimensionId]); }
     var cfb = this._childrenFromBinding[dimensionId] || {};
     for (var p in cfb) { candidates.push(cfb[p]); }
     for (var c = 0; c < candidates.length; c++) {
@@ -202,7 +201,7 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     return memberId;
   }
 
-  // Rótulos de nós usados como placeholder no modo legado (não são membros selecionáveis)
+  // Rótulos de nós usados como placeholder (não são membros selecionáveis)
   _isPlaceholderSelection(memberId, memberLabel, technicalId) {
     var placeholders = ["RESPONSAVEL", "Periodos", "FONTE", "Selecionar...", "RESPONSABILIDADE", "PERIODICIDADE", "DESCRICAO_DA_CONTA"];
     for (var i = 0; i < placeholders.length; i++) {
