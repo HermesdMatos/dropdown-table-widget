@@ -15,7 +15,7 @@ try {
   var dtScript = document.currentScript;
   var dtTagMatch = dtScript && dtScript.src ? dtScript.src.match(/[?&]tag=([a-z0-9-]+)/i) : null;
   if (dtTagMatch) { DT_TAG = dtTagMatch[1].toLowerCase(); }
-} catch(e) {}
+} catch(e) { /* sem currentScript: fica a tag padrão (o widget ainda não existe para logar) */ }
 
 var TMPL = document.createElement("template");
 TMPL.innerHTML = `
@@ -923,7 +923,7 @@ class DropdownTableWidget extends HTMLElement {
       var args = ["[DropdownTable]"];
       for (var i = 0; i < arguments.length; i++) { args.push(arguments[i]); }
       console.log.apply(console, args);
-    } catch(e) {}
+    } catch(e) { /* o próprio log falhou: não há onde registrar */ }
   }
 
   // Linha com algum valor nas medidas. Sem valor, as folhas que o SAC manda (com "Incluir
@@ -1141,7 +1141,7 @@ class DropdownTableWidget extends HTMLElement {
   // "NÃO APLICÁVEL" / "Nao Aplicavel" / "NAO_APLICAVEL" → "NAOAPLICAVEL"
   _normalizeLabel(s) {
     var t = String(s || "").toUpperCase();
-    try { t = t.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch(e) {}
+    try { t = t.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch(e) { /* navegador sem normalize: compara com acento */ }
     return t.replace(/[^A-Z0-9]/g, "");
   }
 
@@ -1329,10 +1329,10 @@ class DropdownTableWidget extends HTMLElement {
     this._render();
   }
   get selectedCellData() { return JSON.stringify(this._selectedCellData); }
-  set selectedCellData(v) { try { this._selectedCellData = JSON.parse(v); } catch(e) {} }
+  set selectedCellData(v) { try { this._selectedCellData = JSON.parse(v); } catch(e) { this._debugLog("selectedCellData: JSON inválido, mantido o anterior", v); } }
 
   get lastAddMemberRequest() { return JSON.stringify(this._lastAddMemberRequest || {}); }
-  set lastAddMemberRequest(v) { try { this._lastAddMemberRequest = JSON.parse(v); } catch(e) {} }
+  set lastAddMemberRequest(v) { try { this._lastAddMemberRequest = JSON.parse(v); } catch(e) { this._debugLog("lastAddMemberRequest: JSON inválido, mantido o anterior", v); } }
 
   get newMemberId()          { return this._newMemberId          || ""; }
   set newMemberId(v)          { this._newMemberId          = v || ""; }
@@ -2339,7 +2339,7 @@ class DropdownTableWidget extends HTMLElement {
         if (dimMeta && dimMeta.id) {
           resolvedDimId = dimMeta.id;
         }
-      } catch(ex) {}
+      } catch(ex) { this._debugLog("menu de contexto: id real da dimensão não resolvido", dimensionId, ex); }
     }
 
     this._ctxTarget = {
@@ -2532,7 +2532,7 @@ class DropdownTableWidget extends HTMLElement {
           var match = cell.parentId.match(/\.&\[([^\]]+)\]$/);
           if (match) { inputParent.value = match[1]; }
         }
-      } catch(ex) { /* silently skip */ }
+      } catch(ex) { this._debugLog("adicionar membro: pai não sugerido", ex); }
     }
 
     inputId.classList.remove("error");

@@ -5,7 +5,7 @@
         var stScript = document.currentScript;
         var stTagMatch = stScript && stScript.src ? stScript.src.match(/[?&]tag=([a-z0-9-]+)/i) : null;
         if (stTagMatch) { STYLING_TAG = stTagMatch[1].toLowerCase(); }
-    } catch(e) {}
+    } catch(e) { /* sem currentScript: fica a tag padrão */ }
 
     var template = document.createElement("template");
     template.innerHTML = `
@@ -600,7 +600,7 @@
                 if (cfg.baseCopyMembers !== undefined)   { this._baseCopyInput.value = cfg.baseCopyMembers; }
                 if (cfg.zeroStartMembers !== undefined)  { this._zeroStartInput.value = cfg.zeroStartMembers; }
                 if (Array.isArray(cfg.lockedAccounts))   { this._lockedSelected = cfg.lockedAccounts.map(String); this._renderAccounts(); }
-            } catch(ex) {}
+            } catch(ex) { console.warn("[DropdownTable painel] styleConfig inválido; campos mantidos", ex); }
         }
 
         // Lista de contas publicada pelo widget a partir do binding (1ª dimensão)
