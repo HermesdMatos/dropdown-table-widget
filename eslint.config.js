@@ -37,11 +37,25 @@ const bugRules = {
   "no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }]
 };
 module.exports = [
-  { ignores: ["dist/**", "releases/**", "_legado/**", "node_modules/**"] },
+  // 00-abertura e 99-fechamento só abrem/fecham a IIFE: não são JavaScript válido sozinhos
+  { ignores: ["dist/**", "releases/**", "_legado/**", "node_modules/**", "src/widget/00-abertura.js", "src/widget/99-fechamento.js"] },
   {
     files: ["dropdown-table-widget-v2.js", "style-panel.js", "test/**/*.js"],
     languageOptions: { ecmaVersion: 2020, sourceType: "script", globals: browser },
     rules: bugRules
+  },
+  {
+    // Partes do widget (tools/build-widget.js junta em dropdown-table-widget-v2.js): os nomes abaixo
+    // são declarados numa parte e usados em outra
+    files: ["src/widget/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2020, sourceType: "script",
+      globals: Object.assign({}, browser, { DT_TAG: "writable", TMPL: "readonly", CSS_VARS_IF_SET: "readonly", CSS_VARS_ALWAYS: "readonly", DropdownTableWidget: "readonly" })
+    },
+    rules: Object.assign({}, bugRules, {
+      "no-redeclare": ["error", { builtinGlobals: false }],
+      "no-unused-vars": ["warn", { args: "none", caughtErrors: "none", varsIgnorePattern: "^(DT_TAG|TMPL|CSS_VARS_IF_SET|CSS_VARS_ALWAYS|DropdownTableWidget)$" }]
+    })
   },
   {
     files: ["tools/**/*.js", "test/server.js", "eslint.config.js"],

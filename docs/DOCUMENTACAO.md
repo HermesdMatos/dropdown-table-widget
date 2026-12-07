@@ -76,7 +76,9 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 
 | Arquivo | Papel | Observação |
 |---|---|---|
-| `dropdown-table-widget-v2.js` | Widget principal (Web Component `dropdowntable-widget`). | ~3.350 linhas. Contém CSS, HTML do template, regras e renderização. |
+| `src/widget/*.js` | Código do widget em 19 partes por assunto (template/CSS, binding, regras, gravação, render, modais...). | **Fonte do widget: edite aqui.** Cada parte é JavaScript válido sozinha. |
+| `tools/build-widget.js` | Junta `src/widget/` em `dropdown-table-widget-v2.js` (`npm run build`; `--check` no CI). | Concatena em ordem alfabética e descarta as linhas `// build:remove-line`. |
+| `dropdown-table-widget-v2.js` | Widget principal (Web Component `dropdowntable-widget`), **gerado** pelo build. | ~3.690 linhas. É o arquivo publicado no SAC; não editar à mão. |
 | `style-panel.js` | Painel de estilo/configuração (Web Component `dropdowntable-styling`). | Publica `styleConfig` e propriedades de cor. |
 | `dropdowntable.json` | Contrato do widget de **produção** (propriedades, métodos, eventos, bindings, URLs e hashes). | Importado no SAC. |
 | `dropdowntable-dev.json` | Contrato do widget **DEV** (`id: dropdowntable_dev`, tags `-dev`). | Gerado por `tools/release-dev.js`. |
@@ -1579,6 +1581,8 @@ flowchart TD
 ## 19. Manutenção
 
 ### Como realizar manutenção
+
+> O código fica em `src/widget/` (uma parte por assunto). Depois de editar: `npm run build` → `npm test` → commit das partes **e** do `dropdown-table-widget-v2.js` gerado.
 
 | Preciso... | Onde procurar | Observação |
 |---|---|---|
