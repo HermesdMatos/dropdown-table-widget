@@ -596,6 +596,9 @@ class DropdownTableWidget extends HTMLElement {
     // Membros que gravam 0 em todas as medidas (ex: RESPONSABILIDADE=CLIENTE). Desde a v2.16.0
     // o padrão é nenhum: CLIENTE libera e copia a base como SAPORE
     this._noValueMembers = {};
+    // Membros que começam com 0 em todas as medidas ao serem escolhidos, mas continuam editáveis
+    // (v2.16.0: responsabilidade do cliente → o ideal é 0, porém o campo fica aberto)
+    this._zeroStartMembers = { RESPONSABILIDADE: ["CLIENTE"] };
     // Contas (1ª dimensão) com as medidas travadas — escolhidas no painel. Não herda: bloquear um
     // grupo não bloqueia as subcontas. Os dropdowns da linha continuam editáveis
     this._lockedAccounts = [];
@@ -1293,6 +1296,8 @@ class DropdownTableWidget extends HTMLElement {
       if (cfg.writeHierarchies !== undefined) { this._writeHierarchies = this._parseRuleLines(cfg.writeHierarchies, false); }
       // Campo vazio no painel = nenhum membro trava/grava 0
       if (cfg.noValueMembers   !== undefined) { this._noValueMembers = this._parseRuleLines(cfg.noValueMembers, true); }
+      // Campo vazio no painel = nenhum membro começa com 0 (move/copia os valores como SAPORE)
+      if (cfg.zeroStartMembers !== undefined) { this._zeroStartMembers = this._parseRuleLines(cfg.zeroStartMembers, true); }
       if (cfg.lockedAccounts   !== undefined) {
         this._lockedAccounts = Array.isArray(cfg.lockedAccounts) ? cfg.lockedAccounts.map(String) : [];
         this._lockedAccountSet = null;
@@ -1452,6 +1457,14 @@ class DropdownTableWidget extends HTMLElement {
 
   // Membro configurado como "não recebe valor" (ex: RESPONSABILIDADE=CLIENTE)
   _isNoValueAddress(pairs) { return this._matchesRule(pairs, this._noValueMembers); }
+  _isZeroStartAddress(pairs) { return this._matchesRule(pairs, this._zeroStartMembers); }
+  // Entrou agora num membro que começa com 0 (ex: SAPORE → CLIENTE). Trocar outra dimensão com
+  // CLIENTE já escolhido não zera de novo o que foi digitado; membro "gravam 0" tem prioridade
+  _entersZeroStart(oldAddrStr, targetObj) {
+    var target = this._addrToPairsList(targetObj);
+    if (this._isNoValueAddress(target) || !this._isZeroStartAddress(target)) { return false; }
+    return !this._isZeroStartAddress(this._addrToPairsRaw(oldAddrStr || ""));
+  }
 
   // Algum par {dim, member} está num membro da regra {DIM: [MEMBRO, ...]}? Compara ID limpo e
   // descrição, sem acento/caixa/espaços (o ID técnico pode não ser o texto "CLIENTE")
@@ -3475,10 +3488,13 @@ class DropdownTableWidget extends HTMLElement {
     var targetObj = this._buildRowAddrObj(rowIndex, override, true);
     var newAddr = this._serializeAddrObj(targetObj);
     this._newRowAddrStr = newAddr;
+    var zeroEnter = this._entersZeroStart(this._oldRowAddrStr, targetObj);
     var change = this._registerDropdownMove(rowIndex, this._oldRowAddrStr, newAddr, targetObj);
 
     // Voltou para a base (regra de liberação): a linha mostra de novo os valores pré-definidos
     if (gate && this._isBaseAddress(targetObj, null, null)) { this._showBaseValues(rowIndex, newAddr); }
+    // Escolheu um membro que começa com 0 (ex: CLIENTE): a linha mostra 0, editável
+    else if (zeroEnter) { this._showZeroValues(rowIndex); }
 
     // Responsabilidade CLIENTE trava/mostra 0; sair de tudo NÃO APLICÁVEL libera as medidas
     this._applyRowLock(rowIndex);
@@ -3544,13 +3560,27 @@ class DropdownTableWidget extends HTMLElement {
     }
   }
 
+  // Medidas da linha em 0 na tela (inputs e medidas locais) — o 0 já foi registrado na troca
+  _showZeroValues(rowIndex) {
+    var tr = this.shadowRoot.querySelector('tbody tr[data-row-index="' + rowIndex + '"]');
+    var inputs = tr ? tr.querySelectorAll("td.dt-mcell input") : [];
+    var count = this._metadata.feeds.measures ? this._metadata.feeds.measures.values.length : 0;
+    if (!this._localMeasures[rowIndex]) { this._localMeasures[rowIndex] = {}; }
+    for (var i = 0; i < count; i++) {
+      this._localMeasures[rowIndex]["measures_" + i] = 0;
+      if (inputs[i]) { inputs[i].value = "0"; inputs[i]._valueBeforeLock = "0"; }
+    }
+  }
+
   // Alterações pendentes da troca de combinação. Move só as medidas que têm valor (zera a
   // combinação antiga). Linha sem valor nenhum só registra a escolha (noMove). Destino num membro
-  // sem valor (ex: CLIENTE): todas as medidas vão a 0, inclusive as vazias.
+  // sem valor ou que começa com 0 (ex: CLIENTE): todas as medidas vão a 0, inclusive as vazias.
   // Retorna {value, measureId} da primeira medida registrada (para measureChange*).
   _registerDropdownMove(rowIndex, oldAddr, newAddr, targetObj) {
     this._memberLabelIndex = {};
     var noValueTarget = this._isNoValueAddress(this._addrToPairsList(targetObj));
+    // Destino que começa com 0 (ex: CLIENTE): todas as medidas vão a 0, editáveis depois
+    var zeroTarget = this._entersZeroStart(oldAddr, targetObj);
 
     var feedCount = this._metadata.feeds.measures ? this._metadata.feeds.measures.values.length : 0;
     var keys = [];
@@ -3565,6 +3595,13 @@ class DropdownTableWidget extends HTMLElement {
       var measureId = this._getMeasureIdByKey(keys[i]);
       var value = this._getRowMeasureValue(rowIndex, keys[i]);
       if (value === "") { value = this._toCanonicalNumber(this._getCurrentLocalValue(oldAddr, measureId)); }
+      if (zeroTarget) {
+        // Medida vazia na combinação antiga: nada a apagar lá (noMove), só grava o 0 no destino
+        this._setLocalCellValue(newAddr, measureId, "0");
+        this._addPendingChange({ type: "dropdown", rowIndex: rowIndex, noMove: value === "", oldAddr: oldAddr, newAddr: newAddr, value: "0", measureId: measureId });
+        if (!result) { result = { value: "0", measureId: measureId }; }
+        continue;
+      }
       if (value === "") {
         if (noValueTarget) {
           this._addPendingChange({ type: "dropdown", rowIndex: rowIndex, noMove: true, oldAddr: oldAddr, newAddr: newAddr, value: "", measureId: measureId });

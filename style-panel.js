@@ -396,6 +396,8 @@
                 <textarea id="style_write_hierarchies" class="rule-box" rows="4" placeholder="PERIODICIDADE=Periodos_H1"></textarea>
                 <div class="dd-hint">Membros que gravam 0 em todas as medidas (trava a linha) — DIMENSAO=MEMBRO1;MEMBRO2. Vazio = nenhum (SAPORE e CLIENTE ficam editáveis)</div>
                 <textarea id="style_no_value_members" class="rule-box" rows="2" placeholder="ex: RESPONSABILIDADE=CLIENTE"></textarea>
+                <div class="dd-hint">Membros que começam com 0 (editáveis) — DIMENSAO=MEMBRO1;MEMBRO2. Ao escolher o membro, as medidas da linha vão para 0 e continuam abertas para edição. Vazio = nenhum (move/copia os valores como SAPORE)</div>
+                <textarea id="style_zero_start" class="rule-box" rows="2" placeholder="RESPONSABILIDADE=CLIENTE">RESPONSABILIDADE=CLIENTE</textarea>
                 <div class="dd-hint">Liberação e base NÃO APLICÁVEL — DIMENSAO=MEMBRO1;MEMBRO2. Enquanto a dimensão estiver em NÃO APLICÁVEL, a linha mostra os valores pré-definidos (travados) e as demais dimensões ficam travadas; ao escolher um membro, as medidas liberam com esses valores, que são copiados no save (a base nunca é alterada). Vazio = regra desligada.</div>
                 <textarea id="style_base_copy" class="rule-box" rows="2" placeholder="RESPONSABILIDADE=SAPORE;CLIENTE">RESPONSABILIDADE=SAPORE;CLIENTE</textarea>
                 <table>
@@ -485,6 +487,7 @@
             this._noValueInput      = $("style_no_value_members");
             this._deleteValueInput  = $("style_delete_value");
             this._baseCopyInput     = $("style_base_copy");
+            this._zeroStartInput    = $("style_zero_start");
             this._availableDims = [];  // [{key, id, label}] publicado pelo widget
             this._ddSelected    = [];  // IDs reais das dimensões marcadas
             this._renderDropdownDims();
@@ -551,6 +554,7 @@
             cfg.noValueMembers     = this._noValueInput.value;
             cfg.deleteValue        = this._deleteValueInput.value;
             cfg.baseCopyMembers    = this._baseCopyInput.value;
+            cfg.zeroStartMembers   = this._zeroStartInput.value;
             cfg.lockedAccounts     = this._lockedSelected.slice();
             props.styleConfig = JSON.stringify(cfg);
             this.dispatchEvent(new CustomEvent("propertiesChanged", { detail: { properties: props } }));
@@ -594,6 +598,7 @@
                 if (cfg.noValueMembers !== undefined)    { this._noValueInput.value = cfg.noValueMembers; }
                 if (cfg.deleteValue !== undefined)       { this._deleteValueInput.value = cfg.deleteValue; }
                 if (cfg.baseCopyMembers !== undefined)   { this._baseCopyInput.value = cfg.baseCopyMembers; }
+                if (cfg.zeroStartMembers !== undefined)  { this._zeroStartInput.value = cfg.zeroStartMembers; }
                 if (Array.isArray(cfg.lockedAccounts))   { this._lockedSelected = cfg.lockedAccounts.map(String); this._renderAccounts(); }
             } catch(ex) {}
         }

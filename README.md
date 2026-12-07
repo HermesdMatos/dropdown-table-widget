@@ -25,9 +25,10 @@ O `setUserInput` só existe no planejamento de uma **Tabela** (a API de custom w
 
 - **Hierarquias** da tabela de gravação, uma por linha: `PERIODICIDADE=Periodos_H1`
 - **Membros que não recebem valor**: vazio por padrão (desde a v2.16.0). Preenchido (ex: `RESPONSABILIDADE=CLIENTE`), todas as medidas da linha travam mostrando 0 e gravam 0, inclusive as que estavam vazias. Compara pelo ID e pela descrição do membro
+- **Membros que começam com 0**: padrão `RESPONSABILIDADE=CLIENTE`. Ao escolher o membro, todas as medidas da linha vão para 0 e **continuam editáveis**; o que for digitado é gravado. Trocar outra dimensão com o membro já escolhido não zera de novo. Vazio = o membro move/copia os valores como SAPORE
 - **Liberação e base NÃO APLICÁVEL**: padrão `RESPONSABILIDADE=SAPORE;CLIENTE` (campo vazio = regra desligada). Ver a regra abaixo.
 
-> **Atualizando uma story da v2.15.0:** o painel salvo continua com `RESPONSABILIDADE=CLIENTE` em "Membros que gravam 0". Para liberar o CLIENTE, **apague esse campo** e clique em **Aplicar**. Em "Liberação", pode deixar `RESPONSABILIDADE=SAPORE;CLIENTE` (o que vale é a dimensão).
+> **Atualizando uma story da v2.15.0:** o painel salvo continua com `RESPONSABILIDADE=CLIENTE` em "Membros que gravam 0". Para liberar o CLIENTE, **apague esse campo** e clique em **Aplicar** (o novo campo "Membros que começam com 0" já vem com `RESPONSABILIDADE=CLIENTE` mesmo em stories antigas). Em "Liberação", pode deixar `RESPONSABILIDADE=SAPORE;CLIENTE` (o que vale é a dimensão).
 
 ### Contas bloqueadas (painel)
 
@@ -37,7 +38,8 @@ O `setUserInput` só existe no planejamento de uma **Tabela** (a API de custom w
 ### Regras de negócio aplicadas pelo widget
 
 - **Base NÃO APLICÁVEL (valores pré-definidos)**: uma Data Action grava, por cliente, valores na combinação com todas as dimensões em NÃO APLICÁVEL. A conta abre mostrando esses valores **travados**, e as demais dimensões só liberam depois da Responsabilidade.
-  - **SAPORE** e **CLIENTE** liberam as medidas com os valores da base (editáveis) e, ao salvar, **copiam** esses valores para a combinação escolhida.
+  - **SAPORE** libera as medidas com os valores da base (editáveis) e, ao salvar, **copia** esses valores para a combinação escolhida.
+  - **CLIENTE** libera as medidas com **0** (o ideal para responsabilidade do cliente), mas o campo fica aberto para edição. Regra do campo "Membros que começam com 0".
   - Um membro listado em "Membros que gravam 0" grava 0 e trava (era o comportamento do CLIENTE até a v2.15.0).
   - A **base nunca é gravada**: nem zerada, nem sobrescrita.
   - Voltar a Responsabilidade para NÃO APLICÁVEL zera a combinação anterior e mostra a base de novo.

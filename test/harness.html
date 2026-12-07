@@ -36,6 +36,7 @@
 <h2>J — Responsabilidade CLIENTE com QTDE e CUSTO</h2>
 <div class="widget-box"><dropdowntable-widget id="wJ" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
 <div class="widget-box"><dropdowntable-widget id="wJ2" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
+<div class="widget-box"><dropdowntable-widget id="wJZ" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
 <h2>Q — contas bloqueadas no painel (só as medidas)</h2>
 <div class="widget-box"><dropdowntable-widget id="wQ" style="display:block;width:900px;height:160px"></dropdowntable-widget></div>
 <div class="widget-box"><dropdowntable-widget id="wQ2" style="display:block;width:900px;height:220px"></dropdowntable-widget></div>
@@ -326,10 +327,29 @@
     await tick(80);
     pick(J, 2, 1, "CLIENTE");
     var jIn = jInputsOf(J);
-    check("J1 CLIENTE (sem configurar painel): medidas editáveis com o valor da linha", jIn.join("|") === "2|", jIn);
+    check("J1 CLIENTE (sem configurar painel): medidas começam com 0 e ficam editáveis", jIn.join("|") === "0|0", jIn);
     var jW = jWrites(J, jS.R);
-    check("J2 CLIENTE move a QTDE de Ana para CLIENTE (zera Ana), igual a SAPORE",
-      jW.length === 2 && jW.indexOf("[CLI]:QTDE=2") !== -1 && jW.indexOf("[ANA]:QTDE=0") !== -1, jW);
+    check("J2 CLIENTE grava 0 em todas as medidas e zera Ana",
+      jW.length === 3 && jW.indexOf("[CLI]:QTDE=0") !== -1 && jW.indexOf("[CLI]:CUSTO=0") !== -1 && jW.indexOf("[ANA]:QTDE=0") !== -1, jW);
+    var jInp = J.shadowRoot.querySelectorAll('tr[data-row-index="2"] input');
+    jInp[1].value = "35"; jInp[1].dispatchEvent(new Event("change"));
+    var jW4 = jWrites(J, jS.R);
+    check("J4 CLIENTE editado: grava o valor digitado (CUSTO=35) e mantém QTDE=0",
+      jW4.indexOf("[CLI]:CUSTO=35") !== -1 && jW4.indexOf("[CLI]:QTDE=0") !== -1 && jW4.indexOf("[CLI]:CUSTO=0") === -1, jW4);
+    pick(J, 2, 0, "NÃO APLICÁVEL");
+    var j6In = jInputsOf(J);
+    var jW6 = jWrites(J, jS.R);
+    check("J6 com CLIENTE escolhido, trocar a Periodicidade mantém o valor digitado (35)",
+      j6In.join("|") === "0|35" && jW6.indexOf("[CLI]:CUSTO=35") !== -1, { inputs: j6In, writes: jW6 });
+    var JZ = document.getElementById("wJZ");
+    var jSZ = M.twoMeasuresScenario();
+    setup(JZ, { mainBinding: jSZ.binding, dataBindings: jSZ.dataBindings, styleConfig: { zeroStartMembers: "" } });
+    await tick(80);
+    pick(JZ, 2, 1, "CLIENTE");
+    var j5In = jInputsOf(JZ);
+    var j5W = jWrites(JZ, jSZ.R);
+    check("J5 'Membros que começam com 0' vazio: CLIENTE move o valor como SAPORE",
+      j5In.join("|") === "2|" && j5W.length === 2 && j5W.indexOf("[CLI]:QTDE=2") !== -1, { inputs: j5In, writes: j5W });
 
     var J2 = document.getElementById("wJ2");
     var jS2 = M.twoMeasuresScenario();
@@ -613,8 +633,8 @@
     var P2w = await pSetup("wP2", "base");
     pick(P2w, 1, 0, "CLIENTE");
     var p5 = pWrites(P2w);
-    check("P5 base → CLIENTE: libera com os valores da base (2/10), copia para CLIENTE e não mexe na base",
-      pVals(P2w, 1) === "2|10,00" && p5.join() === ["PERIODICIDADE=NA,RESPONSABILIDADE=CLI:CUSTO=10", "PERIODICIDADE=NA,RESPONSABILIDADE=CLI:QTDE=2"].join(),
+    check("P5 base → CLIENTE: libera com 0 (editável), grava 0 em CLIENTE e não mexe na base",
+      pVals(P2w, 1) === "0|0" && p5.join() === ["PERIODICIDADE=NA,RESPONSABILIDADE=CLI:CUSTO=0", "PERIODICIDADE=NA,RESPONSABILIDADE=CLI:QTDE=0"].join(),
       { vals: pVals(P2w, 1), writes: p5 });
 
     var P3w = await pSetup("wP3", "saved");
@@ -623,8 +643,8 @@
       { linha1: !!pRow(P3w, 1), resp: pRow(P3w, 2) && dropdown(P3w, 2, 0).textContent, vals: pRow(P3w, 2) && pVals(P3w, 2) });
     pick(P3w, 2, 0, "CLIENTE");
     var p6 = pWrites(P3w);
-    check("P6 SAPORE gravado → CLIENTE: move os valores para CLIENTE, zera SAPORE, base intacta",
-      p6.join() === ["PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:CUSTO=10", "PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:QTDE=2",
+    check("P6 SAPORE gravado → CLIENTE: CLIENTE com 0, zera SAPORE, base intacta",
+      pVals(P3w, 2) === "0|0" && p6.join() === ["PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:CUSTO=0", "PERIODICIDADE=MENSAL,RESPONSABILIDADE=CLI:QTDE=0",
                      "PERIODICIDADE=MENSAL,RESPONSABILIDADE=SAP:CUSTO=0", "PERIODICIDADE=MENSAL,RESPONSABILIDADE=SAP:QTDE=0"].join(), p6);
 
     var P4w = await pSetup("wP4", "savedZero");
