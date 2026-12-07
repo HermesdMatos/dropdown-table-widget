@@ -1,6 +1,6 @@
 # Documentação do Projeto — Dropdown Table Widget (SAP Analytics Cloud)
 
-> Versão documentada: **v2.16.0** (tag `v2.16.0`).
+> Versão documentada: **v2.16.1** (tag `v2.16.1`). A v2.16.1 tem o mesmo comportamento da v2.16.0; muda só a organização do código (Fase 3: `src/widget/` + build).
 > Fonte única: este `.md`. O `.pdf` e o `.docx` são gerados por `node tools/build-docs.js` — não edite os dois à mão.
 > Base: código real do repositório (`dropdown-table-widget-v2.js`, `style-panel.js`, `dropdowntable.json`, `tools/`, `test/`) e `README.md`.
 > As referências de linha (`#Lnnn`) valem para a v2.15.0 e mudam com o tempo: procure sempre pelo **nome da função**.
@@ -29,7 +29,7 @@
 | **Principais regras** | Membro padrão **NÃO APLICAVEL** em células sem valor; Responsabilidade **SAPORE** e **CLIENTE** liberam as medidas com os valores da base NÃO APLICÁVEL (desde a v2.16.0; antes CLIENTE gravava 0); **contas bloqueadas** no painel travam as medidas; todas as dimensões em NÃO APLICÁVEL bloqueiam as medidas; trocar a combinação **move** o valor (zera a antiga); célula apagada grava **0**; falhas continuam pendentes; troca de contexto descarta pendências com aviso; exclusão de conta com valor é bloqueada. |
 | **Pontos críticos** | A gravação depende de uma **Tabela de planejamento na story** filtrada no mesmo contexto do widget; IDs e hierarquias das dimensões (`writeHierarchies`); nomes `RESPONSABILIDADE`/`CLIENTE` e `NÃO APLICAVEL` como regras padrão; integridade (hash) do JSON na publicação; formato de endereço com separadores `\|~\|`, `\|\|\|`, `§`, `###`. |
 | **Dependências** | SAC (API de Custom Widget, bindings, `getMembers`), API de planejamento da Tabela (`setUserInput`, `submitData`) e do modelo (`createMembers`, `deleteMembers`) nos scripts da story. Hospedagem dos arquivos: jsDelivr (tag fixa) ou pacote JSON + zip hospedado no próprio SAC. |
-| **Status** | v2.16.0 publicada na `main` (tag `v2.16.0`): CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 98 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
+| **Status** | v2.16.1 na `main` (tag `v2.16.1`): mesma funcionalidade da v2.16.0, com o código em `src/widget/`. Funcionalidades da v2.16.0: CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 98 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
 
 ---
 
