@@ -199,8 +199,8 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     return bestRowByDim0;
   }
 
-  // Lista do que vai na tabela, na ordem: grupo (header), subgrupo (subheader), linha (row) e,
-  // no modo explícito, subgrupo de netos (subgroupSelect)
+  // Lista do que vai na tabela, na ordem: grupo (header), subgrupo (subheader), linha (row) e
+  // subgrupo de netos (subgroupSelect)
   _buildRenderList(bestRowByDim0, childrenByParent) {
     var renderList = [];
     var rendered = {};
@@ -227,12 +227,12 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
       }
     }
 
-    if (this._isExplicitDropdownMode()) { renderList = this._groupGrandchildren(renderList); }
+    renderList = this._groupGrandchildren(renderList);
     return renderList;
   }
 
   // Subgrupos de netos (ex: FINANCEIRO > MÁQUINA DE CARTÃO > máquinas): em vez de uma linha por
-  // filho, uma linha só com um dropdown para escolher qual filho visualizar (modo sem script)
+  // filho, uma linha só com um dropdown para escolher qual filho visualizar
   _groupGrandchildren(renderList) {
     var sgChildren = {};
     var sgNested = {};
@@ -326,7 +326,7 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     var nodeId = bindingId; // id do binding principal (normalmente o nó pai) — base dos filhos
     var dimIdx2 = parseInt(dk2.replace("dimensions_", ""), 10);
 
-    // Valor gravado: setRowValues (script) ou valuesBinding (Builder)
+    // Valor gravado (valuesBinding do Builder)
     var rowValue = dk2 !== "dimensions_0" ? this._getRowValue(rowData, dimIdx2) : null;
     if (rowValue) {
       cId = rowValue.id;
@@ -349,27 +349,18 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
       if (idClean) { cLbl = idClean[1]; }
     }
 
-    var isDrop = di2 !== 0 && this._isDropdownDimension(dk2, dim2.id);
+    var isDrop = di2 !== 0 && this._isDropdownDimension(dk2);
     var opts = isDrop ? this._resolveDropdownOptions(dk2, [cId, bindingId, nodeId], childrenByParent) : [];
-    var hasRowValueMap = dk2 !== "dimensions_0" && this._getRowValuesString(rowKey0) !== "";
 
-    if (this._isExplicitDropdownMode()) {
-      // Modo explícito (painel): a dimensão marcada é dropdown em toda linha de dados.
-      // Célula ainda no nó pai, sem valor gravado nem seleção → membro padrão ("NÃO APLICAVEL"),
-      // ou "Selecionar..." se ele não existir nas opções
-      // (folha numa linha sem valor também não é valor gravado)
-      if (isDrop && !rowValue && !shownSelection && (!cId || !this._rowHasData(rowData) || this._isNodeId(dk2, cId, childrenByParent))) {
-        // Mesma busca usada no endereço (_buildRowAddrObj): tela e gravação sempre iguais
-        var defMember = this._getDefaultMember(dk2, [nodeId], null);
-        cLbl = defMember ? defMember.label : "";
-        if (defMember) { cId = defMember.value; }
-      }
-    } else {
-      // Modo legado: dropdown só onde há filhos ou valor gravado
-      var cellHasChildren = this._isNodeId(dk2, cId, childrenByParent) || this._isNodeId(dk2, bindingId, childrenByParent)
-        || this._isNodeId(dk2, nodeId, childrenByParent);
-      if (isDrop && !cellHasChildren && !hasRowValueMap) { isDrop = false; }
-      if (isDrop && (!opts || opts.length === 0) && !hasRowValueMap) { isDrop = false; }
+    // A dimensão marcada é dropdown em toda linha de dados.
+    // Célula ainda no nó pai, sem valor gravado nem seleção → membro padrão ("NÃO APLICAVEL"),
+    // ou "Selecionar..." se ele não existir nas opções
+    // (folha numa linha sem valor também não é valor gravado)
+    if (isDrop && !rowValue && !shownSelection && (!cId || !this._rowHasData(rowData) || this._isNodeId(dk2, cId, childrenByParent))) {
+      // Mesma busca usada no endereço (_buildRowAddrObj): tela e gravação sempre iguais
+      var defMember = this._getDefaultMember(dk2, [nodeId], null);
+      cLbl = defMember ? defMember.label : "";
+      if (defMember) { cId = defMember.value; }
     }
 
     if (isDrop) {

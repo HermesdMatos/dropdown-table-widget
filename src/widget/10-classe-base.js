@@ -27,10 +27,7 @@ class DropdownTableWidget extends HTMLElement {
     this._multiComboAccounts = {};
     this._dataFingerprint = undefined;
 
-    // ── Configuração por script (modo legado) ──
-    this._dropdownDimensions = [];
-    this._dropdownOptions = {};
-    this._rowValuesMap = {};
+    // ── Rótulos de medida (setMeasureLabels) ──
     this._measureLabels = [];
 
     // ── Configuração pelo painel (modo sem script) ──

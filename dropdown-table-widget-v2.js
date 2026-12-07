@@ -1,4 +1,4 @@
-// Dropdown Table Widget (SAP Analytics Cloud custom widget) — v2.16.1
+// Dropdown Table Widget (SAP Analytics Cloud custom widget) — v2.17.0
 //
 // Tabela de planejamento: contas em linhas, dimensões escolhidas por dropdown (validação de
 // dados), medidas editáveis e lista de gravação pronta para Table.getPlanning().setUserInput().
@@ -584,10 +584,7 @@ class DropdownTableWidget extends HTMLElement {
     this._multiComboAccounts = {};
     this._dataFingerprint = undefined;
 
-    // ── Configuração por script (modo legado) ──
-    this._dropdownDimensions = [];
-    this._dropdownOptions = {};
-    this._rowValuesMap = {};
+    // ── Rótulos de medida (setMeasureLabels) ──
     this._measureLabels = [];
 
     // ── Configuração pelo painel (modo sem script) ──
@@ -950,9 +947,8 @@ class DropdownTableWidget extends HTMLElement {
     return md && md.id ? md.id : feedKey;
   }
 
-  // valuesBinding (Builder, sem código) substitui a "tabela espelho" do setRowValues:
-  // linhas = conta + dimensões de dropdown no nível folha. Monta _autoRowValuesMap no mesmo
-  // formato do setRowValues ("conta|dim1|dim2|..." na ordem dos feeds do binding principal).
+  // valuesBinding (Builder, sem código): linhas = conta + dimensões de dropdown no nível folha.
+  // Monta _autoRowValuesMap no formato "conta|dim1|dim2|..." (ordem dos feeds do binding principal).
   _processValuesBinding() {
     try {
       var vb = this.valuesBinding;
@@ -1044,10 +1040,9 @@ class DropdownTableWidget extends HTMLElement {
     } catch(e) { console.error("DropdownTable _processValuesBinding:", e); }
   }
 
-  // "conta|dim1|dim2|..." — setRowValues (script) tem prioridade sobre o valuesBinding
+  // "conta|dim1|dim2|..." montado a partir do valuesBinding
   _getRowValuesString(accountId) {
     if (!accountId) { return ""; }
-    if (this._rowValuesMap && this._rowValuesMap[accountId]) { return this._rowValuesMap[accountId]; }
     var auto = this._autoRowValuesMap;
     if (auto) { return auto[accountId] || auto[this._cleanMemberId(accountId)] || ""; }
     return "";
@@ -1062,35 +1057,14 @@ class DropdownTableWidget extends HTMLElement {
     return { id: id, label: (this._rowValueLabels && this._rowValueLabels[id]) || this._cleanMemberId(id) };
   }
 
-  // A story ainda configura os dropdowns por script (setDropdownDimensions/setRowValues/setDropdownOptions)?
-  _hasScriptDropdownConfig() {
-    if (this._dropdownDimensions && this._dropdownDimensions.length > 0) { return true; }
-    var k;
-    for (k in (this._rowValuesMap || {})) { return true; }
-    for (k in (this._dropdownOptions || {})) {
-      if (this._dropdownOptions[k] && this._dropdownOptions[k].length > 0) { return true; }
-    }
-    return false;
-  }
-
-  // Modo explícito (sem script): dimensões marcadas no painel ou, sem nada marcado e sem
-  // configuração por script, todas as dimensões depois da conta.
-  // Modo legado: stories que ainda chamam as funções por script continuam como antes.
-  _isExplicitDropdownMode() {
-    if (this._explicitDropdownDims && this._explicitDropdownDims.length > 0) { return true; }
-    return !this._hasScriptDropdownConfig();
-  }
-
-  _isDropdownDimension(feedKey, feedDimId) {
+  // Dropdown: dimensões marcadas no painel ou, sem nada marcado, todas as dimensões depois da conta
+  _isDropdownDimension(feedKey) {
     if (feedKey === "dimensions_0") { return false; }
     if (this._explicitDropdownDims && this._explicitDropdownDims.length > 0) {
       var realId = this._dimRealId(feedKey);
       return this._explicitDropdownDims.indexOf(realId) !== -1 || this._explicitDropdownDims.indexOf(feedKey) !== -1;
     }
-    if (this._isExplicitDropdownMode()) { return true; }
-    return this._dropdownDimensions.length === 0
-      || this._dropdownDimensions.indexOf(feedKey) !== -1
-      || (feedDimId !== undefined && this._dropdownDimensions.indexOf(feedDimId) !== -1);
+    return true;
   }
 
   _isNodeId(feedKey, id, childrenByParent) {
@@ -1102,12 +1076,9 @@ class DropdownTableWidget extends HTMLElement {
     return !!(cbp && cbp[id] && cbp[id].length > 0);
   }
 
-  // Opções do dropdown. Prioridade: setDropdownOptions → filhos no childrenBinding →
+  // Opções do dropdown. Prioridade: filhos no childrenBinding →
   // getMembers() da DataSource (lista completa) → filhos no binding principal → membros vistos nos bindings
   _resolveDropdownOptions(feedKey, ids, childrenByParent) {
-    if (this._dropdownOptions && this._dropdownOptions[feedKey] && this._dropdownOptions[feedKey].length > 0) {
-      return this._dropdownOptions[feedKey];
-    }
     var i;
     var cfb = this._childrenFromBinding && this._childrenFromBinding[feedKey];
     for (i = 0; i < ids.length; i++) {
@@ -1224,7 +1195,6 @@ class DropdownTableWidget extends HTMLElement {
   _loadDataSourceMembers() {
     var self = this;
     if (this._dsMembersRequested) { return; }
-    if (!this._isExplicitDropdownMode() && !this._debugMode) { return; }
     var dbs = this.dataBindings;
     if (!dbs || typeof dbs.getDataBinding !== "function") {
       this._debugLog("getMembers: this.dataBindings indisponível neste tenant/story");
@@ -1266,7 +1236,6 @@ class DropdownTableWidget extends HTMLElement {
   }
 
   // ─── Properties ───────────────────────────────────────────────
-  get dropdownOptions() { return JSON.stringify(this._dropdownOptions || {}); }
   set styleConfig(v) { this.applyStyleConfig(v); }
 
   applyStyleConfig(v) {
@@ -1316,8 +1285,6 @@ class DropdownTableWidget extends HTMLElement {
     } catch(e) { console.error("applyStyleConfig error:", e); }
   }
 
-  set dropdownOptions(v) { this.setDropdownOptions(v); }
-
   get availableAccounts() { return this._availableAccounts || "[]"; }
   set availableAccounts(v) { if (typeof v === "string" && v !== "") { this._availableAccounts = v; } }
 
@@ -1325,11 +1292,6 @@ class DropdownTableWidget extends HTMLElement {
   // Publicado pelo widget para o painel; o valor persistido evita re-publicar sem mudança
   set availableDimensions(v) { if (typeof v === "string" && v !== "") { this._availableDimensions = v; } }
 
-  get dropdownDimensions() { return JSON.stringify(this._dropdownDimensions); }
-  set dropdownDimensions(v) {
-    try { this._dropdownDimensions = JSON.parse(v); } catch(e) { this._dropdownDimensions = []; }
-    this._render();
-  }
   get selectedCellData() { return JSON.stringify(this._selectedCellData); }
   set selectedCellData(v) { try { this._selectedCellData = JSON.parse(v); } catch(e) { this._debugLog("selectedCellData: JSON inválido, mantido o anterior", v); } }
 
@@ -1491,10 +1453,10 @@ class DropdownTableWidget extends HTMLElement {
   }
 
   // ─── Base NÃO APLICÁVEL + liberação (painel → "Liberação e base NÃO APLICÁVEL") ───
-  // Regra ativa só no modo sem script e quando a dimensão configurada é um dropdown do binding.
+  // Regra ativa quando a dimensão configurada é um dropdown do binding.
   // Retorna {key: "dimensions_N", dim: "RESPONSABILIDADE", members: ["SAPORE"]} ou null.
   _gateConfig() {
-    if (!this._metadata || !this._metadata.feeds || !this._isExplicitDropdownMode()) { return null; }
+    if (!this._metadata || !this._metadata.feeds) { return null; }
     var count = this._metadata.feeds.dimensions.values.length;
     for (var dim in (this._baseCopyMembers || {})) {
       for (var i = 1; i < count; i++) {
@@ -1743,16 +1705,14 @@ class DropdownTableWidget extends HTMLElement {
   //               de liberação (ex: RESPONSABILIDADE) em NÃO APLICÁVEL — a linha mostra a base
   //               pré-definida, travada
   //  "account"  → conta marcada em "Contas bloqueadas" no painel: medidas travadas mostrando o
-  //               valor atual; os dropdowns continuam editáveis (vale também fora do modo sem script)
+  //               valor atual; os dropdowns continuam editáveis
   _getRowLockState(rowIndex, gate) {
     if (!this._data || !this._data[rowIndex]) { return ""; }
     var state = "";
-    if (this._isExplicitDropdownMode()) {
-      var addr = this._buildRowAddrObj(rowIndex, null, true);
-      if (this._isNoValueAddress(this._addrToPairsList(addr))) { state = "noValue"; }
-      else if (gate) { state = this._gateBlocks(addr, gate) ? "noDims" : ""; }
-      else { state = this._isBaseAddress(addr, null, this._data[rowIndex]) ? "noDims" : ""; }
-    }
+    var addr = this._buildRowAddrObj(rowIndex, null, true);
+    if (this._isNoValueAddress(this._addrToPairsList(addr))) { state = "noValue"; }
+    else if (gate) { state = this._gateBlocks(addr, gate) ? "noDims" : ""; }
+    else { state = this._isBaseAddress(addr, null, this._data[rowIndex]) ? "noDims" : ""; }
     if (state === "" && this._isLockedAccountRow(rowIndex)) { state = "account"; }
     return state;
   }
@@ -1842,8 +1802,6 @@ class DropdownTableWidget extends HTMLElement {
   set height(v) { this.style.height = v + "px"; }
 
   // ─── Methods ──────────────────────────────────────────────────
-  setDropdownDimensions(v) { this.dropdownDimensions = v; }
-  getDropdownDimensions() { return this.dropdownDimensions; }
   getLastAddMemberRequest()    { return JSON.stringify(this._lastAddMemberRequest || {}); }
   getDeleteMemberId()          { return this._deleteMemberId          || ""; }
   getDeleteMemberIdClean()      { return this._cleanMemberId(this._deleteMemberId); }
@@ -2029,7 +1987,7 @@ class DropdownTableWidget extends HTMLElement {
         addrObj[this._dimRealId(bk)] = bcell.id;
       }
     }
-    // Valores gravados: setRowValues (script) ou valuesBinding (Builder) — prevalecem sobre o binding
+    // Valores gravados (valuesBinding do Builder) — prevalecem sobre o binding
     var rvStr = this._getRowValuesString(dim0.id || "");
     if (rvStr) {
       var rparts = rvStr.split("|");
@@ -2060,7 +2018,7 @@ class DropdownTableWidget extends HTMLElement {
       }
     }
     // Dimensões de dropdown ainda sem valor: membro padrão ("NÃO APLICAVEL") — é o que a célula mostra
-    if (this._isExplicitDropdownMode() && this._metadata.feeds && this._metadata.feeds.dimensions) {
+    if (this._metadata.feeds && this._metadata.feeds.dimensions) {
       var ddCount = this._metadata.feeds.dimensions.values.length;
       for (var ddi = 1; ddi < ddCount; ddi++) {
         var ddKey = "dimensions_" + ddi;
@@ -2077,28 +2035,6 @@ class DropdownTableWidget extends HTMLElement {
     return addrObj;
   }
   getActiveFilters() { return "{}"; } // mantido por compatibilidade com o JSON (sem filtros ativos próprios)
-
-  setDropdownOptions(v) {
-    try {
-      var cfg = JSON.parse(v);
-      this._dropdownOptions = {};
-      for (var i = 0; i < cfg.length; i++) {
-        var item = cfg[i];
-        var opts = [];
-        for (var j = 0; j < item.options.length; j++) {
-          var o = item.options[j];
-          if (typeof o === "string") {
-            opts.push({ value: o, label: o });
-          } else {
-            opts.push({ value: o.value || o.id || o, label: o.label || o.description || o.value || o });
-          }
-        }
-        this._dropdownOptions[item.dimensionKey] = opts;
-      }
-      this._render();
-    } catch(e) { console.error("setDropdownOptions error:", e); }
-  }
-  getDropdownOptions() { return JSON.stringify(this._dropdownOptions); }
 
   setMeasureLabels(v) {
     try { this._measureLabels = JSON.parse(v); this._render(); }
@@ -2129,16 +2065,6 @@ class DropdownTableWidget extends HTMLElement {
     } catch(e) { console.error("removeDimensionFilter error:", e); }
   }
 
-  // Recebe mapeamento {contaId: "contaId|periodoId|fonteId|respId"} e aplica nos dropdowns
-  setRowValues(v) {
-    try {
-      var map = JSON.parse(v);
-      this._rowValuesMap = map;
-      this._savedSelections = {}; // script trouxe os valores atuais do modelo
-      this._debugLog("setRowValues", map);
-      this._render();
-    } catch(e) { console.error("setRowValues error:", e); }
-  }
 
   // ─── Cell Selection ──────────────────────────────────────────────
   _getAllMeasureCells() {
@@ -2941,8 +2867,8 @@ class DropdownTableWidget extends HTMLElement {
     return bestRowByDim0;
   }
 
-  // Lista do que vai na tabela, na ordem: grupo (header), subgrupo (subheader), linha (row) e,
-  // no modo explícito, subgrupo de netos (subgroupSelect)
+  // Lista do que vai na tabela, na ordem: grupo (header), subgrupo (subheader), linha (row) e
+  // subgrupo de netos (subgroupSelect)
   _buildRenderList(bestRowByDim0, childrenByParent) {
     var renderList = [];
     var rendered = {};
@@ -2969,12 +2895,12 @@ class DropdownTableWidget extends HTMLElement {
       }
     }
 
-    if (this._isExplicitDropdownMode()) { renderList = this._groupGrandchildren(renderList); }
+    renderList = this._groupGrandchildren(renderList);
     return renderList;
   }
 
   // Subgrupos de netos (ex: FINANCEIRO > MÁQUINA DE CARTÃO > máquinas): em vez de uma linha por
-  // filho, uma linha só com um dropdown para escolher qual filho visualizar (modo sem script)
+  // filho, uma linha só com um dropdown para escolher qual filho visualizar
   _groupGrandchildren(renderList) {
     var sgChildren = {};
     var sgNested = {};
@@ -3068,7 +2994,7 @@ class DropdownTableWidget extends HTMLElement {
     var nodeId = bindingId; // id do binding principal (normalmente o nó pai) — base dos filhos
     var dimIdx2 = parseInt(dk2.replace("dimensions_", ""), 10);
 
-    // Valor gravado: setRowValues (script) ou valuesBinding (Builder)
+    // Valor gravado (valuesBinding do Builder)
     var rowValue = dk2 !== "dimensions_0" ? this._getRowValue(rowData, dimIdx2) : null;
     if (rowValue) {
       cId = rowValue.id;
@@ -3091,27 +3017,18 @@ class DropdownTableWidget extends HTMLElement {
       if (idClean) { cLbl = idClean[1]; }
     }
 
-    var isDrop = di2 !== 0 && this._isDropdownDimension(dk2, dim2.id);
+    var isDrop = di2 !== 0 && this._isDropdownDimension(dk2);
     var opts = isDrop ? this._resolveDropdownOptions(dk2, [cId, bindingId, nodeId], childrenByParent) : [];
-    var hasRowValueMap = dk2 !== "dimensions_0" && this._getRowValuesString(rowKey0) !== "";
 
-    if (this._isExplicitDropdownMode()) {
-      // Modo explícito (painel): a dimensão marcada é dropdown em toda linha de dados.
-      // Célula ainda no nó pai, sem valor gravado nem seleção → membro padrão ("NÃO APLICAVEL"),
-      // ou "Selecionar..." se ele não existir nas opções
-      // (folha numa linha sem valor também não é valor gravado)
-      if (isDrop && !rowValue && !shownSelection && (!cId || !this._rowHasData(rowData) || this._isNodeId(dk2, cId, childrenByParent))) {
-        // Mesma busca usada no endereço (_buildRowAddrObj): tela e gravação sempre iguais
-        var defMember = this._getDefaultMember(dk2, [nodeId], null);
-        cLbl = defMember ? defMember.label : "";
-        if (defMember) { cId = defMember.value; }
-      }
-    } else {
-      // Modo legado: dropdown só onde há filhos ou valor gravado
-      var cellHasChildren = this._isNodeId(dk2, cId, childrenByParent) || this._isNodeId(dk2, bindingId, childrenByParent)
-        || this._isNodeId(dk2, nodeId, childrenByParent);
-      if (isDrop && !cellHasChildren && !hasRowValueMap) { isDrop = false; }
-      if (isDrop && (!opts || opts.length === 0) && !hasRowValueMap) { isDrop = false; }
+    // A dimensão marcada é dropdown em toda linha de dados.
+    // Célula ainda no nó pai, sem valor gravado nem seleção → membro padrão ("NÃO APLICAVEL"),
+    // ou "Selecionar..." se ele não existir nas opções
+    // (folha numa linha sem valor também não é valor gravado)
+    if (isDrop && !rowValue && !shownSelection && (!cId || !this._rowHasData(rowData) || this._isNodeId(dk2, cId, childrenByParent))) {
+      // Mesma busca usada no endereço (_buildRowAddrObj): tela e gravação sempre iguais
+      var defMember = this._getDefaultMember(dk2, [nodeId], null);
+      cLbl = defMember ? defMember.label : "";
+      if (defMember) { cId = defMember.value; }
     }
 
     if (isDrop) {
@@ -3488,7 +3405,7 @@ class DropdownTableWidget extends HTMLElement {
     var technicalId = this._resolveTechnicalId(dimensionId, memberId, memberLabel);
     var cellWrapper = this._activeCell;
 
-    // Nó de hierarquia / placeholder (modo legado) não é seleção válida: volta o valor anterior
+    // Nó de hierarquia / placeholder não é seleção válida: volta o valor anterior
     if (this._isPlaceholderSelection(memberId, memberLabel, technicalId)) {
       if (cellWrapper) {
         var prev = this._previousCellData || {};
@@ -3656,13 +3573,12 @@ class DropdownTableWidget extends HTMLElement {
     return result;
   }
 
-  // ID técnico do membro ([DIM].[HIER].&[ID]): valor da opção → opções/childrenBinding por
+  // ID técnico do membro ([DIM].[HIER].&[ID]): valor da opção → childrenBinding por
   // rótulo → montado a partir do metadata da dimensão
   _resolveTechnicalId(dimensionId, memberId, memberLabel) {
     var isTechnical = function(id) { return !!id && id.indexOf(".&[") !== -1; };
     if (isTechnical(memberId)) { return memberId; }
     var candidates = [];
-    if (this._dropdownOptions[dimensionId]) { candidates.push(this._dropdownOptions[dimensionId]); }
     var cfb = this._childrenFromBinding[dimensionId] || {};
     for (var p in cfb) { candidates.push(cfb[p]); }
     for (var c = 0; c < candidates.length; c++) {
@@ -3681,7 +3597,7 @@ class DropdownTableWidget extends HTMLElement {
     return memberId;
   }
 
-  // Rótulos de nós usados como placeholder no modo legado (não são membros selecionáveis)
+  // Rótulos de nós usados como placeholder (não são membros selecionáveis)
   _isPlaceholderSelection(memberId, memberLabel, technicalId) {
     var placeholders = ["RESPONSAVEL", "Periodos", "FONTE", "Selecionar...", "RESPONSABILIDADE", "PERIODICIDADE", "DESCRICAO_DA_CONTA"];
     for (var i = 0; i < placeholders.length; i++) {

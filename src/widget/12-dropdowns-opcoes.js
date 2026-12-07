@@ -33,9 +33,8 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     return md && md.id ? md.id : feedKey;
   }
 
-  // valuesBinding (Builder, sem código) substitui a "tabela espelho" do setRowValues:
-  // linhas = conta + dimensões de dropdown no nível folha. Monta _autoRowValuesMap no mesmo
-  // formato do setRowValues ("conta|dim1|dim2|..." na ordem dos feeds do binding principal).
+  // valuesBinding (Builder, sem código): linhas = conta + dimensões de dropdown no nível folha.
+  // Monta _autoRowValuesMap no formato "conta|dim1|dim2|..." (ordem dos feeds do binding principal).
   _processValuesBinding() {
     try {
       var vb = this.valuesBinding;
@@ -127,10 +126,9 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     } catch(e) { console.error("DropdownTable _processValuesBinding:", e); }
   }
 
-  // "conta|dim1|dim2|..." — setRowValues (script) tem prioridade sobre o valuesBinding
+  // "conta|dim1|dim2|..." montado a partir do valuesBinding
   _getRowValuesString(accountId) {
     if (!accountId) { return ""; }
-    if (this._rowValuesMap && this._rowValuesMap[accountId]) { return this._rowValuesMap[accountId]; }
     var auto = this._autoRowValuesMap;
     if (auto) { return auto[accountId] || auto[this._cleanMemberId(accountId)] || ""; }
     return "";
@@ -145,35 +143,14 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     return { id: id, label: (this._rowValueLabels && this._rowValueLabels[id]) || this._cleanMemberId(id) };
   }
 
-  // A story ainda configura os dropdowns por script (setDropdownDimensions/setRowValues/setDropdownOptions)?
-  _hasScriptDropdownConfig() {
-    if (this._dropdownDimensions && this._dropdownDimensions.length > 0) { return true; }
-    var k;
-    for (k in (this._rowValuesMap || {})) { return true; }
-    for (k in (this._dropdownOptions || {})) {
-      if (this._dropdownOptions[k] && this._dropdownOptions[k].length > 0) { return true; }
-    }
-    return false;
-  }
-
-  // Modo explícito (sem script): dimensões marcadas no painel ou, sem nada marcado e sem
-  // configuração por script, todas as dimensões depois da conta.
-  // Modo legado: stories que ainda chamam as funções por script continuam como antes.
-  _isExplicitDropdownMode() {
-    if (this._explicitDropdownDims && this._explicitDropdownDims.length > 0) { return true; }
-    return !this._hasScriptDropdownConfig();
-  }
-
-  _isDropdownDimension(feedKey, feedDimId) {
+  // Dropdown: dimensões marcadas no painel ou, sem nada marcado, todas as dimensões depois da conta
+  _isDropdownDimension(feedKey) {
     if (feedKey === "dimensions_0") { return false; }
     if (this._explicitDropdownDims && this._explicitDropdownDims.length > 0) {
       var realId = this._dimRealId(feedKey);
       return this._explicitDropdownDims.indexOf(realId) !== -1 || this._explicitDropdownDims.indexOf(feedKey) !== -1;
     }
-    if (this._isExplicitDropdownMode()) { return true; }
-    return this._dropdownDimensions.length === 0
-      || this._dropdownDimensions.indexOf(feedKey) !== -1
-      || (feedDimId !== undefined && this._dropdownDimensions.indexOf(feedDimId) !== -1);
+    return true;
   }
 
   _isNodeId(feedKey, id, childrenByParent) {
@@ -185,12 +162,9 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     return !!(cbp && cbp[id] && cbp[id].length > 0);
   }
 
-  // Opções do dropdown. Prioridade: setDropdownOptions → filhos no childrenBinding →
+  // Opções do dropdown. Prioridade: filhos no childrenBinding →
   // getMembers() da DataSource (lista completa) → filhos no binding principal → membros vistos nos bindings
   _resolveDropdownOptions(feedKey, ids, childrenByParent) {
-    if (this._dropdownOptions && this._dropdownOptions[feedKey] && this._dropdownOptions[feedKey].length > 0) {
-      return this._dropdownOptions[feedKey];
-    }
     var i;
     var cfb = this._childrenFromBinding && this._childrenFromBinding[feedKey];
     for (i = 0; i < ids.length; i++) {
@@ -307,7 +281,6 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
   _loadDataSourceMembers() {
     var self = this;
     if (this._dsMembersRequested) { return; }
-    if (!this._isExplicitDropdownMode() && !this._debugMode) { return; }
     var dbs = this.dataBindings;
     if (!dbs || typeof dbs.getDataBinding !== "function") {
       this._debugLog("getMembers: this.dataBindings indisponível neste tenant/story");

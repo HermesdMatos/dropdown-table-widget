@@ -1,7 +1,6 @@
 // Parte da classe DropdownTableWidget: Propriedades do SAC (getters/setters) e styleConfig. O build junta as partes em dropdown-table-widget-v2.js. // build:remove-line
 class DropdownTableWidget extends HTMLElement { // build:remove-line
   // ─── Properties ───────────────────────────────────────────────
-  get dropdownOptions() { return JSON.stringify(this._dropdownOptions || {}); }
   set styleConfig(v) { this.applyStyleConfig(v); }
 
   applyStyleConfig(v) {
@@ -51,8 +50,6 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     } catch(e) { console.error("applyStyleConfig error:", e); }
   }
 
-  set dropdownOptions(v) { this.setDropdownOptions(v); }
-
   get availableAccounts() { return this._availableAccounts || "[]"; }
   set availableAccounts(v) { if (typeof v === "string" && v !== "") { this._availableAccounts = v; } }
 
@@ -60,11 +57,6 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
   // Publicado pelo widget para o painel; o valor persistido evita re-publicar sem mudança
   set availableDimensions(v) { if (typeof v === "string" && v !== "") { this._availableDimensions = v; } }
 
-  get dropdownDimensions() { return JSON.stringify(this._dropdownDimensions); }
-  set dropdownDimensions(v) {
-    try { this._dropdownDimensions = JSON.parse(v); } catch(e) { this._dropdownDimensions = []; }
-    this._render();
-  }
   get selectedCellData() { return JSON.stringify(this._selectedCellData); }
   set selectedCellData(v) { try { this._selectedCellData = JSON.parse(v); } catch(e) { this._debugLog("selectedCellData: JSON inválido, mantido o anterior", v); } }
 
