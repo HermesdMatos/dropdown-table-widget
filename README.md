@@ -55,7 +55,7 @@ O `setUserInput` só existe no planejamento de uma **Tabela** (a API de custom w
 - **Subgrupo de netos** (ex: FINANCEIRO > MÁQUINA DE CARTÃO > máquinas): uma linha só, com dropdown dos filhos na coluna da conta. Mostra por padrão o filho já escolhido, que também fica no topo da lista; trocar só muda a visualização (nada é movido). Mais de um filho escolhido: alerta ⚠. Com a regra de liberação, "escolhido" é o filho com combinação real gravada (responsabilidade, período… definidos) — o preço da base NÃO APLICÁVEL não conta; sem a regra, é o filho com valor ≠ 0.
 - **Salvar** dispara `onSaveRequested` uma vez por clique; cliques repetidos são ignorados até o script chamar `clearPendingChanges()` (ou por 10s).
 - **`pendingChanges`** é só de saída: o widget publica, mas não reaplica o valor salvo na story (evita reenviar alterações de outra sessão).
-- **Desempate** entre combinações com 0: prefere a salva por último nesta sessão (ao recarregar a story, só uma Data Action de limpeza resolve).
+- **Desempate** entre combinações com 0: prefere a salva por último nesta sessão (ao recarregar a story, a Data Action de limpeza da SAPORE apaga as combinações SAPORE zeradas; ver a seção 15 da documentação).
 
 O widget também converte o número pt-BR, resolve o ID da medida, remove duplicatas e descarta endereços incompletos. No evento `onSaveRequested`:
 

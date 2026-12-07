@@ -1440,8 +1440,23 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 
 | Item | Informação |
 |---|---|
-| Data Actions usadas pelo projeto | **Não identificado no código analisado.** Nenhuma Data Action é chamada pelo widget nem pelos scripts do README. |
-| Recomendação existente (📄 README) | Para gravar **null** de verdade (em vez de 0), seria necessária uma Data Action que apague os zeros depois do save. Também resolveria o desempate entre combinações com 0 ao recarregar a story. **Não implementada.** |
+| Data Actions chamadas pelo widget | Nenhuma. O widget não dispara Data Actions. |
+| Base NÃO APLICÁVEL (preset) | Uma Data Action grava, por cliente, os valores da combinação com todas as dimensões em NÃO APLICÁVEL (ver RN-29). |
+| Limpeza de zeros da SAPORE | 💬 **Informado em sessão:** existe a Data Action abaixo, que apaga as combinações com Responsabilidade **SAPORE** em que QTDE e CUSTO são 0, no cliente do parâmetro `%CLIENTE%`. Não é chamada pelo widget. |
+
+```text
+MEMBERSET [d/Measures] = ("QTDE","CUSTO")
+MEMBERSET [d/DIM_DADOSCAP] = %CLIENTE%
+MEMBERSET [d/RESPONSABILIDADE] = "SAPORE"
+
+// Limpa a responsabilidade SAPORE sempre que QTDE e CUSTO forem 0
+IF RESULTLOOKUP([d/Measures] = "QTDE") = 0 AND RESULTLOOKUP([d/Measures] = "CUSTO") = 0 THEN
+	DELETE()
+ENDIF
+```
+
+- **O que ela resolve:** o desempate entre combinações SAPORE zeradas ao recarregar a story (quando a conta troca de combinação, o endereço antigo recebe 0 — ver "Valor para apagar").
+- **O que ela não cobre:** combinações com Responsabilidade **CLIENTE** em 0 (que hoje é o valor inicial do CLIENTE, RN-34) e a base NÃO APLICÁVEL, que fica protegida por estar fora do `MEMBERSET`.
 
 ---
 
@@ -1552,7 +1567,7 @@ flowchart TD
 | Medidas bloqueadas | Tudo NÃO APLICÁVEL (RN-11), Responsabilidade em NÃO APLICÁVEL (RN-29) ou membro "não recebe valor" (RN-10) | Tooltip do input | Escolher a Responsabilidade (SAPORE) / revisar `noValueMembers`. |
 | Periodicidade/Fonte não abrem | Responsabilidade ainda em NÃO APLICÁVEL (RN-30) | Tooltip "Escolha … primeiro" | Escolher a Responsabilidade antes. |
 | Valores da base não aparecem | Data Action não gravou para o cliente/versão/data filtrados, ou o binding não traz o nível folha NÃO APLICÁVEL | Tabela nativa filtrada em NÃO APLICÁVEL; modo diagnóstico | Rodar a Data Action / incluir as folhas no binding. |
-| Ao recarregar, aparece CLIENTE (0) em vez da base | Conta foi salva em CLIENTE e depois voltada para NÃO APLICÁVEL: o 0 continua gravado (RN-32 prioriza CLIENTE) | Tabela nativa da conta | Data Action de limpeza dos zeros (ou re-executar o preset). |
+| Ao recarregar, aparece CLIENTE (0) em vez da base | Conta foi salva em CLIENTE e depois voltada para NÃO APLICÁVEL: o 0 continua gravado (RN-32 prioriza CLIENTE) | Tabela nativa da conta | A Data Action de limpeza existente só apaga zeros da SAPORE: o CLIENTE (0) fica. Apagar o valor na tabela nativa ou re-executar o preset. |
 | CLIENTE não grava 0 | Dimensão/membro com outro nome; painel com regra diferente | Painel → Gravação | Ajustar `DIM=MEMBRO`. |
 | "Preenchimento obrigatório" no save | `deleteValue` vazio | Painel → Valor para apagar | Usar `0`. |
 | `setUserInput` falha (linha vermelha) | Hierarquia errada, membro inexistente, sem permissão, célula bloqueada, contexto da Tabela | Diagnóstico `[DropdownTable] Gravação`; `writeHierarchies` | Corrigir hierarquia/permissões/filtros. |
@@ -1590,7 +1605,7 @@ flowchart TD
 | Alterar a tabela (colunas/linhas) | Bindings no Builder; `_render`; `renderRow` | Mudar dimensões no binding afeta o endereço (RN-13). |
 | Alterar uma medida | Builder (`myDataBinding`); `_getMeasureIdByKey` se o ID não resolver | Verificar `@MeasureDimension` no diagnóstico. |
 | Alterar uma dimensão | Builder + painel (Dropdowns, Hierarquias, Membros sem valor) | Ver matriz de impacto. |
-| Alterar uma Data Action | **Não há Data Actions no projeto.** | — |
+| Alterar uma Data Action | No SAC (o widget não chama nenhuma). Base: preset da RN-29; limpeza de zeros da SAPORE: seção 15. | — |
 | Alterar o fluxo de save | Script `onSaveRequested` (story) + `clearPendingChanges`/`_bindSaveButton` | Manter a ordem: `getWriteCount` → loop → `submitData` → `clearPendingChanges`. |
 | Alterar a aparência | CSS do template (tokens `--sap-*`) e painel | Testes K. |
 | Corrigir um erro | Ligar o modo diagnóstico, reproduzir no harness (`test/mock-binding.js`), criar teste que falha, corrigir | Rodar todos os testes e `coexist.html`. |
