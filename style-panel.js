@@ -109,6 +109,13 @@
             .dd-check input { width: 16px; height: 16px; accent-color: #0070f2; }
             .dd-empty { font-size: 12px; color: #556b82; font-style: italic; }
             .rule-box { height: auto; padding: 6px 8px; font-family: monospace; font-size: 12px; margin-bottom: 8px; resize: vertical; }
+
+            /* Contas bloqueadas */
+            .acc-search { margin-bottom: 6px; }
+            .acc-list { max-height: 240px; overflow-y: auto; border: 1px solid #e5e5e5; border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+            .acc-list .dd-check { font-size: 13px; }
+            .acc-list .acc-id { color: #556b82; font-size: 12px; }
+            .acc-count { font-size: 12px; color: #556b82; margin-top: 6px; }
         </style>
         <form id="form">
             <fieldset>
@@ -387,16 +394,26 @@
                 <legend>Gravação (Salvar)</legend>
                 <div class="dd-hint">Hierarquias da tabela usada no setUserInput — uma por linha: DIMENSAO=HIERARQUIA</div>
                 <textarea id="style_write_hierarchies" class="rule-box" rows="4" placeholder="PERIODICIDADE=Periodos_H1"></textarea>
-                <div class="dd-hint">Membros que gravam 0 em todas as medidas (trava a linha) — DIMENSAO=MEMBRO1;MEMBRO2. Vazio = RESPONSABILIDADE=CLIENTE</div>
-                <textarea id="style_no_value_members" class="rule-box" rows="2" placeholder="RESPONSABILIDADE=CLIENTE">RESPONSABILIDADE=CLIENTE</textarea>
-                <div class="dd-hint">Liberação e base NÃO APLICÁVEL — DIMENSAO=MEMBRO. Enquanto a dimensão estiver em NÃO APLICÁVEL, a linha mostra os valores pré-definidos (travados) e as demais dimensões ficam travadas; o membro copia esses valores, que nunca são alterados. Vazio = regra desligada.</div>
-                <textarea id="style_base_copy" class="rule-box" rows="2" placeholder="RESPONSABILIDADE=SAPORE">RESPONSABILIDADE=SAPORE</textarea>
+                <div class="dd-hint">Membros que gravam 0 em todas as medidas (trava a linha) — DIMENSAO=MEMBRO1;MEMBRO2. Vazio = nenhum (SAPORE e CLIENTE ficam editáveis)</div>
+                <textarea id="style_no_value_members" class="rule-box" rows="2" placeholder="ex: RESPONSABILIDADE=CLIENTE"></textarea>
+                <div class="dd-hint">Membros que começam com 0 (editáveis) — DIMENSAO=MEMBRO1;MEMBRO2. Ao escolher o membro, as medidas da linha vão para 0 e continuam abertas para edição. Vazio = nenhum (move/copia os valores como SAPORE)</div>
+                <textarea id="style_zero_start" class="rule-box" rows="2" placeholder="RESPONSABILIDADE=CLIENTE">RESPONSABILIDADE=CLIENTE</textarea>
+                <div class="dd-hint">Liberação e base NÃO APLICÁVEL — DIMENSAO=MEMBRO1;MEMBRO2. Enquanto a dimensão estiver em NÃO APLICÁVEL, a linha mostra os valores pré-definidos (travados) e as demais dimensões ficam travadas; ao escolher um membro, as medidas liberam com esses valores, que são copiados no save (a base nunca é alterada). Vazio = regra desligada.</div>
+                <textarea id="style_base_copy" class="rule-box" rows="2" placeholder="RESPONSABILIDADE=SAPORE;CLIENTE">RESPONSABILIDADE=SAPORE;CLIENTE</textarea>
                 <table>
                     <tr>
                         <td>Valor para apagar</td>
                         <td><input id="style_delete_value" type="text" value="0" placeholder="0"></td>
                     </tr>
                 </table>
+            </fieldset>
+
+            <fieldset>
+                <legend>Contas bloqueadas</legend>
+                <div class="dd-hint">Contas marcadas ficam com as medidas travadas (mostram o valor atual e não podem ser editadas). Os dropdowns continuam editáveis. Bloquear um grupo não bloqueia as subcontas.</div>
+                <input id="acc_search" class="acc-search" type="text" placeholder="Buscar conta (descrição ou ID)">
+                <div id="acc_list" class="acc-list"></div>
+                <div id="acc_count" class="acc-count"></div>
             </fieldset>
 
             <button type="button" id="reset_horizon" class="reset-button">Restaurar padrão SAP Horizon</button>
@@ -470,9 +487,19 @@
             this._noValueInput      = $("style_no_value_members");
             this._deleteValueInput  = $("style_delete_value");
             this._baseCopyInput     = $("style_base_copy");
+            this._zeroStartInput    = $("style_zero_start");
             this._availableDims = [];  // [{key, id, label}] publicado pelo widget
             this._ddSelected    = [];  // IDs reais das dimensões marcadas
             this._renderDropdownDims();
+
+            // Contas bloqueadas
+            this._accList        = $("acc_list");
+            this._accSearch      = $("acc_search");
+            this._accCount       = $("acc_count");
+            this._availableAccs  = [];  // [{id, label, parentId}] publicado pelo widget
+            this._lockedSelected = [];  // IDs das contas bloqueadas
+            this._accSearch.addEventListener("input", this._renderAccounts.bind(this));
+            this._renderAccounts();
 
             $("reset_horizon").addEventListener("click", this._restoreHorizon.bind(this));
             this._form.addEventListener("submit", this._submit.bind(this));
@@ -527,6 +554,8 @@
             cfg.noValueMembers     = this._noValueInput.value;
             cfg.deleteValue        = this._deleteValueInput.value;
             cfg.baseCopyMembers    = this._baseCopyInput.value;
+            cfg.zeroStartMembers   = this._zeroStartInput.value;
+            cfg.lockedAccounts     = this._lockedSelected.slice();
             props.styleConfig = JSON.stringify(cfg);
             this.dispatchEvent(new CustomEvent("propertiesChanged", { detail: { properties: props } }));
         }
@@ -569,7 +598,73 @@
                 if (cfg.noValueMembers !== undefined)    { this._noValueInput.value = cfg.noValueMembers; }
                 if (cfg.deleteValue !== undefined)       { this._deleteValueInput.value = cfg.deleteValue; }
                 if (cfg.baseCopyMembers !== undefined)   { this._baseCopyInput.value = cfg.baseCopyMembers; }
+                if (cfg.zeroStartMembers !== undefined)  { this._zeroStartInput.value = cfg.zeroStartMembers; }
+                if (Array.isArray(cfg.lockedAccounts))   { this._lockedSelected = cfg.lockedAccounts.map(String); this._renderAccounts(); }
             } catch(ex) {}
+        }
+
+        // Lista de contas publicada pelo widget a partir do binding (1ª dimensão)
+        get availableAccounts() { return JSON.stringify(this._availableAccs); }
+        set availableAccounts(v) {
+            try {
+                var list = typeof v === "string" ? JSON.parse(v || "[]") : v;
+                this._availableAccs = Array.isArray(list) ? list : [];
+            } catch(ex) { this._availableAccs = []; }
+            this._renderAccounts();
+        }
+
+        _renderAccounts() {
+            var self = this;
+            var box = this._accList;
+            if (!box) { return; }
+            box.innerHTML = "";
+            var accs = this._availableAccs.slice();
+            // Contas bloqueadas que não estão no binding atual (ex: filtro) continuam visíveis
+            this._lockedSelected.forEach(function(id) {
+                if (!accs.some(function(a) { return a.id === id; })) { accs.push({ id: id, label: id, parentId: "" }); }
+            });
+            var norm = function(t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
+            var q = norm(this._accSearch.value).trim();
+            var shown = accs.filter(function(a) { return !q || norm(a.label).indexOf(q) !== -1 || norm(a.id).indexOf(q) !== -1; });
+            if (accs.length === 0) {
+                var empty = document.createElement("div");
+                empty.className = "dd-empty";
+                empty.textContent = "Vincule dados ao widget (Builder) para listar as contas.";
+                box.appendChild(empty);
+            } else if (shown.length === 0) {
+                var none = document.createElement("div");
+                none.className = "dd-empty";
+                none.textContent = "Nenhuma conta encontrada.";
+                box.appendChild(none);
+            }
+            shown.forEach(function(a) {
+                var label = document.createElement("label");
+                label.className = "dd-check";
+                var cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.checked = self._lockedSelected.indexOf(a.id) !== -1;
+                cb.addEventListener("change", function() {
+                    var idx = self._lockedSelected.indexOf(a.id);
+                    if (cb.checked && idx === -1) { self._lockedSelected.push(a.id); }
+                    if (!cb.checked && idx !== -1) { self._lockedSelected.splice(idx, 1); }
+                    self._updateAccountCount();
+                });
+                label.appendChild(cb);
+                label.appendChild(document.createTextNode(" " + (a.label || a.id) + " "));
+                if (a.label && a.label !== a.id) {
+                    var idSpan = document.createElement("span");
+                    idSpan.className = "acc-id";
+                    idSpan.textContent = "(" + a.id + ")";
+                    label.appendChild(idSpan);
+                }
+                box.appendChild(label);
+            });
+            this._updateAccountCount();
+        }
+
+        _updateAccountCount() {
+            var n = this._lockedSelected.length;
+            this._accCount.textContent = n === 0 ? "Nenhuma conta bloqueada." : n + (n === 1 ? " conta bloqueada." : " contas bloqueadas.");
         }
 
         // Lista de dimensões publicada pelo widget a partir do binding

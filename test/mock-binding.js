@@ -241,5 +241,48 @@
     return b;
   }
 
-  window.DTMock = { presetScenario: presetScenario, grandchildrenScenario: grandchildrenScenario, twoMeasuresScenario: twoMeasuresScenario, mainBinding: mainBinding, mainBindingWithBookedLeaves: mainBindingWithBookedLeaves, mainBindingWithParentLevels: mainBindingWithParentLevels, childrenBinding: childrenBinding, valuesBinding: valuesBinding, dataBindings: dataBindings, PER: PER, RESP: RESP, CONTA: CONTA };
+  // Regra de liberação + netos: EQUIPAMENTOS > LAVA-LOUÇA > 3 máquinas, todas com preço na base
+  // NÃO APLICÁVEL (Data Action). chosen: ID da máquina que já tem SAPORE/Mensal gravado (ou nada).
+  function subgroupPresetScenario(chosen) {
+    var R = "[RESPONSABILIDADE].[H1].&";
+    var EQ = CONTA + "[EQ]", LL = CONTA + "[LL]";
+    var respNode = cell(R + "[RESP_ALL]", "Responsabilidade");
+    var perNode = cell(PER + "[PER_ALL]", "Periodos");
+    var leaf = function(prefix, id, label, node) { return cell(prefix + "[" + id + "]", label, prefix + "[" + node + "]"); };
+    var machines = [["NT210", "ECOLAB NT210", 1500], ["NT300", "ECOLAB NT300", 1700], ["NT810", "ECOLAB NT810", 1869]];
+    var data = [
+      { dimensions_0: cell(EQ, "EQUIPAMENTOS"), dimensions_1: respNode, dimensions_2: perNode, measures_0: measure(null, "") },
+      { dimensions_0: cell(LL, "LAVA-LOUÇA", EQ), dimensions_1: respNode, dimensions_2: perNode, measures_0: measure(null, "") }
+    ];
+    machines.forEach(function(m) {
+      var c = cell(CONTA + "[" + m[0] + "]", m[1], LL);
+      data.push({ dimensions_0: c, dimensions_1: leaf(R, "NA", "NÃO APLICÁVEL", "RESP_ALL"), dimensions_2: leaf(PER, "NA", "NÃO APLICÁVEL", "PER_ALL"), measures_0: measure(m[2], String(m[2])) });
+      if (m[0] === chosen) {
+        data.push({ dimensions_0: c, dimensions_1: leaf(R, "SAP", "SAPORE", "RESP_ALL"), dimensions_2: leaf(PER, "MENSAL", "Mensal", "PER_ALL"), measures_0: measure(m[2], String(m[2])) });
+      }
+    });
+    var binding = {
+      state: "success",
+      metadata: {
+        feeds: { dimensions: { values: ["dimensions_0", "dimensions_1", "dimensions_2"] }, measures: { values: ["measures_0"] } },
+        dimensions: { dimensions_0: { id: "CONTA" }, dimensions_1: { id: "RESPONSABILIDADE" }, dimensions_2: { id: "PERIODICIDADE" } },
+        mainStructureMembers: { measures_0: { id: "CUSTO", label: "Custo" } }
+      },
+      data: data
+    };
+    var members = {
+      RESPONSABILIDADE: [{ id: R + "[SAP]", description: "SAPORE" }, { id: R + "[CLI]", description: "CLIENTE" }, { id: R + "[NA]", description: "NÃO APLICÁVEL" }],
+      PERIODICIDADE: [{ id: PER + "[MENSAL]", description: "Mensal" }, { id: PER + "[NA]", description: "NÃO APLICÁVEL" }]
+    };
+    var dbs = {
+      getDataBinding: function() {
+        return Promise.resolve({ getDataSource: function() {
+          return Promise.resolve({ getMembers: function(dimId) { return Promise.resolve(members[dimId] || []); } });
+        } });
+      }
+    };
+    return { binding: binding, dataBindings: dbs, R: R };
+  }
+
+  window.DTMock = { subgroupPresetScenario: subgroupPresetScenario, presetScenario: presetScenario,grandchildrenScenario: grandchildrenScenario, twoMeasuresScenario: twoMeasuresScenario, mainBinding: mainBinding, mainBindingWithBookedLeaves: mainBindingWithBookedLeaves, mainBindingWithParentLevels: mainBindingWithParentLevels, childrenBinding: childrenBinding, valuesBinding: valuesBinding, dataBindings: dataBindings, PER: PER, RESP: RESP, CONTA: CONTA };
 })();
