@@ -126,6 +126,7 @@ Padrão **SAP Horizon (Fiori), densidade compacta**: fonte 72, cabeçalho branco
 ```bash
 npm test            # roda o harness num Chrome/Edge headless (CHROME_PATH para outro navegador)
 npm run lint        # ESLint só com regras de erro (variável não declarada, chave duplicada...)
+node tools/build-docs.js   # gera docs/DOCUMENTACAO.pdf e .docx a partir do .md (fonte única)
 node test/server.js # mesmos testes no navegador, com a tabela visível
 ```
 - O **GitHub Actions** (`.github/workflows/tests.yml`) roda o ESLint e o `npm test` a cada push e pull request. Rode `npm test` antes de criar a tag de versão.
