@@ -222,7 +222,7 @@ TMPL.innerHTML = `
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .dt-dropdown-item:hover { background: #eaecee; }
+  .dt-dropdown-item:hover, .dt-dropdown-item.kb-active { background: #eaecee; }
   .dt-dropdown-item.selected {
     background: var(--dropdown-highlight-color, var(--sap-info-bg));
     color: var(--sap-brand-hover);
@@ -450,7 +450,7 @@ TMPL.innerHTML = `
     <div class="dt-title hidden" id="dt-title"></div>
     <button class="dt-save-btn" id="dt-save-btn">Salvar</button>
   </div>
-  <div class="dt-notice hidden" id="dt-notice"></div>
+  <div class="dt-notice hidden" id="dt-notice" role="status" aria-live="polite"></div>
   <div class="dt-wrapper" id="dt-wrapper">
   <table id="dt-table">
     <thead><tr id="dt-header"></tr></thead>
@@ -461,7 +461,7 @@ TMPL.innerHTML = `
     <div class="dt-busy"><span></span><span></span><span></span></div>
     <div class="dt-loading-text">Carregando...</div>
   </div>
-  <div class="dt-dropdown-list hidden" id="dt-dropdown"></div>
+  <div class="dt-dropdown-list hidden" id="dt-dropdown" role="listbox"></div>
 
   <!-- Context Menu — dentro do wrapper para position:absolute funcionar corretamente -->
   <div class="dt-ctx-menu hidden" id="dt-ctx-menu">
@@ -1733,6 +1733,7 @@ class DropdownTableWidget extends HTMLElement {
       if (!dd._feedKey || dd._feedKey === "dimensions_0" || (gate && dd._feedKey === gate.key)) { continue; }
       dd.classList.toggle("dt-dd-locked", ddLocked);
       dd.tabIndex = ddLocked ? -1 : 0;
+      if (ddLocked) { dd.setAttribute("aria-disabled", "true"); } else { dd.removeAttribute("aria-disabled"); }
       dd.title = ddLocked ? "Escolha " + gateLabel + " primeiro" : "";
     }
     var inputs = tr.querySelectorAll("td.dt-mcell input");
@@ -3082,6 +3083,9 @@ class DropdownTableWidget extends HTMLElement {
     input.type = "text";
     input.value = mvVal;
     input.className = "dt-measure-input"; // hover/foco pelo CSS; fundo do foco = cor de edição do painel
+    var mIdx = parseInt(mk2.replace("measures_", ""), 10);
+    var accCell = rowData.dimensions_0 || {};
+    input.setAttribute("aria-label", (this._measureLabels[mIdx] || this._mesLabels[mIdx] || mk2) + " — " + (accCell.label || accCell.id || ""));
     input.addEventListener("keydown", function(e) {
       // Delete com várias células selecionadas: dispara o evento e não apaga o input focado
       if (e.key === "Delete" && self2._selectedCells.length > 1) {
@@ -3303,6 +3307,13 @@ class DropdownTableWidget extends HTMLElement {
     wrapper.appendChild(valueSpan);
     wrapper.appendChild(arrow);
 
+    // Leitor de tela: célula é um combobox que abre a lista (dt-dropdown, role=listbox)
+    wrapper.setAttribute("role", "combobox");
+    wrapper.setAttribute("aria-haspopup", "listbox");
+    wrapper.setAttribute("aria-expanded", "false");
+    wrapper.setAttribute("aria-controls", "dt-dropdown");
+    wrapper.setAttribute("aria-label", self._cellAriaLabel(rowIndex, dimensionId));
+
     wrapper.addEventListener("click", function(e) {
       e.stopPropagation();
       if (!onPick && self._isDropdownLocked(rowIndex, dimensionId)) { self._closeDropdown(); return; }
@@ -3310,6 +3321,16 @@ class DropdownTableWidget extends HTMLElement {
       self._openDropdown(wrapper, rowIndex, dimensionId, effectiveId, options, onPick);
     });
     wrapper.addEventListener("keydown", function(e) {
+      // Lista aberta: setas percorrem as opções, Enter/Espaço escolhe, Tab fecha
+      if (self._activeCell === wrapper) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          self._moveDropdownHighlight(e.key === "ArrowDown" ? 1 : -1);
+          return;
+        }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); self._pickHighlighted(); return; }
+        if (e.key === "Tab") { self._closeDropdown(); return; }
+      }
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wrapper.click(); }
       if (e.key === "Escape") { self._closeDropdown(); }
       self._handleArrowNavigation(e, wrapper);
@@ -3325,7 +3346,11 @@ class DropdownTableWidget extends HTMLElement {
     if (!options) { options = []; }
 
     cellEl.classList.add("active");
+    cellEl.setAttribute("aria-expanded", "true");
     this._activeCell = cellEl;
+    this._ddItems = [];      // opções escolhíveis pelo teclado
+    this._ddActive = -1;     // índice destacado pelo teclado
+    this._ddSelected = -1;   // índice do valor atual
 
     var list = this.shadowRoot.getElementById("dt-dropdown");
     list.innerHTML = "";
@@ -3360,12 +3385,21 @@ class DropdownTableWidget extends HTMLElement {
         var item = document.createElement("div");
         item.className = isSelected ? "dt-dropdown-item selected" : "dt-dropdown-item";
         item.textContent = opt.label;
-        item.addEventListener("mousedown", function(e) {
-          e.preventDefault();
+        item.id = "dt-dd-opt-" + self._ddItems.length;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", isSelected ? "true" : "false");
+        // Mesma ação para o mouse (mousedown) e o teclado (_pickHighlighted)
+        item._pick = function() {
           if (onPick) { self._closeDropdown(); onPick(opt); return; }
           self._selectValue(rowIndex, dimensionId, opt.value, opt.label);
           self._closeDropdown();
+        };
+        item.addEventListener("mousedown", function(e) {
+          e.preventDefault();
+          item._pick();
         });
+        if (isSelected && self._ddSelected === -1) { self._ddSelected = self._ddItems.length; }
+        self._ddItems.push(item);
         list.appendChild(item);
       })(filteredOptions[i]);
     }
@@ -3393,7 +3427,49 @@ class DropdownTableWidget extends HTMLElement {
   _closeDropdown() {
     var list = this.shadowRoot.getElementById("dt-dropdown");
     if (list) { list.classList.add("hidden"); list.innerHTML = ""; }
-    if (this._activeCell) { this._activeCell.classList.remove("active"); this._activeCell = null; }
+    if (this._activeCell) {
+      this._activeCell.classList.remove("active");
+      this._activeCell.setAttribute("aria-expanded", "false");
+      this._activeCell.removeAttribute("aria-activedescendant");
+      this._activeCell = null;
+    }
+    this._ddItems = [];
+    this._ddActive = -1;
+    this._ddSelected = -1;
+  }
+
+  // Teclado na lista aberta: o foco fica na célula e a opção destacada é anunciada
+  // por aria-activedescendant. A primeira seta parte do valor atual.
+  _moveDropdownHighlight(delta) {
+    var items = this._ddItems || [];
+    if (items.length === 0 || !this._activeCell) { return; }
+    var from = this._ddActive !== -1 ? this._ddActive : this._ddSelected;
+    var next = from === -1 ? (delta > 0 ? 0 : items.length - 1) : from + delta;
+    next = Math.max(0, Math.min(items.length - 1, next));
+    if (this._ddActive !== -1 && items[this._ddActive]) { items[this._ddActive].classList.remove("kb-active"); }
+    this._ddActive = next;
+    items[next].classList.add("kb-active");
+    this._activeCell.setAttribute("aria-activedescendant", items[next].id);
+    if (items[next].scrollIntoView) { items[next].scrollIntoView({ block: "nearest" }); }
+  }
+
+  // Enter/Espaço com a lista aberta: escolhe a opção destacada. Sem destaque (ou o próprio
+  // valor atual), só fecha a lista — não registra troca.
+  _pickHighlighted() {
+    var items = this._ddItems || [];
+    var idx = this._ddActive;
+    if (idx === -1 || idx === this._ddSelected || !items[idx]) { this._closeDropdown(); return; }
+    items[idx]._pick();
+  }
+
+  // Nome acessível da célula: coluna — conta (ex: "Periodicidade — Conta 1")
+  _cellAriaLabel(rowIndex, feedKey) {
+    var col = parseInt(String(feedKey).replace("dimensions_", ""), 10);
+    var colLabel = (this._dimLabels && this._dimLabels[col]) || feedKey;
+    var row = (this._data && this._data[rowIndex]) || {};
+    var acc = row.dimensions_0 || {};
+    var accLabel = acc.label || acc.id || "";
+    return accLabel && col !== 0 ? colLabel + " — " + accLabel : colLabel;
   }
 
   // ─── Troca de valor no dropdown de dimensão ───────────────────

@@ -89,7 +89,7 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 | `tools/release-prod.js` | Gera o JSON de produção apontando para uma tag (jsDelivr). | — |
 | `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Produção (tag) sai em `releases/sac/` (versionado); DEV (`--dev`) sai em `dist/` (ignorada pelo git). |
 | `test/server.js` | Servidor local de testes (porta 5180). | — |
-| `test/harness.html` | 96 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
+| `test/harness.html` | 103 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
 | `tools/run-tests.js` | Sobe o servidor de testes e roda o harness num Chrome/Edge headless; sai com erro se algum teste falhar. | Usado pelo CI (`.github/workflows/tests.yml`). |
 | `test/mock-binding.js` | Simula os bindings e a DataSource do SAC. | Dados fictícios (C1, C2, Ana, Bruno, QTDE, CUSTO). |
 | `test/coexist.html` | Verifica PROD + DEV carregados na mesma página. | — |
@@ -1256,7 +1256,8 @@ Nome: setMemberResult(ok)  (#L2467)  — aviso "Membro X criado/excluído com su
 ```text
 Nome: _render  (#L2535)  — seção 5.2.
 Nome: _renderSubgroupSelect(item, renderRow, bestRowByDim0)  (#L2928)  — linha única do subgrupo de netos. Regra: RN-25.
-Nome: _buildDropdownCell(td, rowIndex, dimensionId, label, id, options, onPick)  (#L3098)  — célula Select (Enter/Espaço abre, Esc fecha, setas navegam).
+Nome: _buildDropdownCell(td, rowIndex, dimensionId, label, id, options, onPick)  (#L3098)  — célula Select (combobox): Enter/Espaço abre; com a lista aberta, ↑/↓ percorrem as opções, Enter/Espaço escolhe (no valor atual só fecha), Esc/Tab fecham; com ela fechada, as setas navegam entre células.
+Nome: _moveDropdownHighlight / _pickHighlighted / _cellAriaLabel  — teclado na lista aberta (foco fica na célula, opção destacada via aria-activedescendant) e nome acessível "coluna — conta".
 Nome: _openDropdown / _closeDropdown  (#L3137 / #L3209)  — lista posicionada sob a célula (ou acima, se não couber); remove ROOT; mensagem "Sem opções..." se vazia.
 Nome: _handleArrowNavigation(e, el)  (#L3055)  — setas movem o foco na grade de inputs e dropdowns.
 Nome: _bindSelectionKeys / _bindDragSelection / _selectRange  (#L2012 / #L1987 / #L1950)  — seleção de células de medida (arrasto, Ctrl+A, Ctrl+Shift+setas, Esc).
@@ -1683,7 +1684,8 @@ flowchart TD
 - **Isolamento:** o código fica numa IIFE; a tag do elemento vem de `DT_TAG`/`?tag=`; `customElements.define` só se ainda não existir. Isso permite PROD e DEV na mesma story.
 - **Segurança:** todo dado do modelo entra no DOM via `textContent`/`createTextNode`; `innerHTML` só com conteúdo fixo (ícones) ou para limpar elementos. Cores do painel entram como variáveis CSS. `?tag=` aceita só `[a-z0-9-]`. Modo diagnóstico escreve dados no console (manter desligado em produção).
 - **Propriedades e eventos:** o widget emite `propertiesChanged` de forma síncrona e os eventos em microtask (`_emitEvent`), para que métodos com `body` leiam valores já atualizados.
-- **Desempenho:** hash do binding em vez de cópia; caches por render (`_defaultMemberCache`, `_memberLabelIndex`, `_fallbackOptionsCache`) e por binding (`_accountIndexCache`); endereço calculado uma vez por linha.
+- **Desempenho:** hash do binding em vez de cópia; caches por render (`_defaultMemberCache`, `_memberLabelIndex`, `_fallbackOptionsCache`) e por binding (`_accountIndexCache`); endereço calculado uma vez por linha. Trocar um dropdown atualiza só a linha; o redesenho completo (recarga de dados, salvar, troca de conta do subgrupo) mede ~0,15 s com 100 linhas, ~0,5 s com 1.000 e ~1,7 s com 3.000, a maior parte no layout da tabela pelo navegador. Decisão: manter (volume de produção não justifica largura fixa de colunas nem render só das linhas visíveis).
+- **Teclado e acessibilidade:** células de dropdown são `combobox` (`aria-expanded`, `aria-controls`, nome "coluna — conta"); a lista é `listbox` com `option`/`aria-selected`. Com a lista aberta, ↑/↓ destacam a opção (`aria-activedescendant`, o foco fica na célula), Enter/Espaço escolhe e Esc/Tab fecham. Dropdown travado pela liberação tem `aria-disabled`; campos de medida têm nome "medida — conta"; o aviso do topo é `role=status` (anunciado pelo leitor de tela).
 - **Estado em memória:** pendências e seleções vivem só no navegador. Recarregar a página descarta o que não foi salvo. `pendingChanges` não é restaurado da story (RN-21).
 - **Chaves de estado:** seleções usam o ID da conta (estável); medidas locais usam o `rowIndex` (🔎 estável enquanto o binding não muda; mudanças fora da janela pós-save limpam o estado).
 - **Hospedagem:** jsDelivr com tag fixa (imutável) ou pacote hospedado no SAC (`release-sac.js`, URLs relativas). O GitHub Pages não é mais usado pela produção.

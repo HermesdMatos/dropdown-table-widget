@@ -414,6 +414,9 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     input.type = "text";
     input.value = mvVal;
     input.className = "dt-measure-input"; // hover/foco pelo CSS; fundo do foco = cor de edição do painel
+    var mIdx = parseInt(mk2.replace("measures_", ""), 10);
+    var accCell = rowData.dimensions_0 || {};
+    input.setAttribute("aria-label", (this._measureLabels[mIdx] || this._mesLabels[mIdx] || mk2) + " — " + (accCell.label || accCell.id || ""));
     input.addEventListener("keydown", function(e) {
       // Delete com várias células selecionadas: dispara o evento e não apaga o input focado
       if (e.key === "Delete" && self2._selectedCells.length > 1) {
