@@ -1,6 +1,6 @@
 # Documentação do Projeto — Dropdown Table Widget (SAP Analytics Cloud)
 
-> Versão documentada: **v2.17.0** (tag `v2.17.0`). Em relação à v2.16.1 (produção), remove as funções de script antigas `setDropdownDimensions`, `setDropdownOptions`, `setRowValues` (e os `get` correspondentes) e o modo por script; o resto do comportamento é o mesmo.
+> Versão documentada: **v2.18.0** (tag `v2.18.0`). Em relação à v2.17.0 (produção), adiciona teclado na lista do dropdown (↑/↓, Enter/Espaço, Esc/Tab) e atributos ARIA para leitor de tela; o uso pelo mouse é o mesmo.
 > Fonte única: este `.md`. O `.pdf` e o `.docx` são gerados por `node tools/build-docs.js` — não edite os dois à mão.
 > Base: código real do repositório (`dropdown-table-widget-v2.js`, `style-panel.js`, `dropdowntable.json`, `tools/`, `test/`) e `README.md`.
 > As referências de linha (`#Lnnn`) valem para a v2.15.0 e mudam com o tempo: procure sempre pelo **nome da função**.
@@ -29,7 +29,7 @@
 | **Principais regras** | Membro padrão **NÃO APLICAVEL** em células sem valor; Responsabilidade **SAPORE** e **CLIENTE** liberam as medidas com os valores da base NÃO APLICÁVEL (desde a v2.16.0; antes CLIENTE gravava 0); **contas bloqueadas** no painel travam as medidas; todas as dimensões em NÃO APLICÁVEL bloqueiam as medidas; trocar a combinação **move** o valor (zera a antiga); célula apagada grava **0**; falhas continuam pendentes; troca de contexto descarta pendências com aviso; exclusão de conta com valor é bloqueada. |
 | **Pontos críticos** | A gravação depende de uma **Tabela de planejamento na story** filtrada no mesmo contexto do widget; IDs e hierarquias das dimensões (`writeHierarchies`); nomes `RESPONSABILIDADE`/`CLIENTE` e `NÃO APLICAVEL` como regras padrão; integridade (hash) do JSON na publicação; formato de endereço com separadores `\|~\|`, `\|\|\|`, `§`, `###`. |
 | **Dependências** | SAC (API de Custom Widget, bindings, `getMembers`), API de planejamento da Tabela (`setUserInput`, `submitData`) e do modelo (`createMembers`, `deleteMembers`) nos scripts da story. Hospedagem dos arquivos: jsDelivr (tag fixa) ou pacote JSON + zip hospedado no próprio SAC. |
-| **Status** | v2.17.0 na `main` (tag `v2.17.0`), validada no SAC: sem as funções de script antigas (nenhuma story de produção as usa), código em `src/widget/`. Pacote de produção em `releases/sac/dropdowntable-v2.17.0.json` + `.zip`. Funcionalidades da v2.16.0: CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 98 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.15.0, publicada como pacote hospedado no SAC (`release-sac`). |
+| **Status** | v2.18.0 na `main` (tag `v2.18.0`), validada no SAC: teclado na lista do dropdown e ARIA (seção 22). Pacote de produção em `releases/sac/dropdowntable-v2.18.0.json` + `.zip`; rollback: pacote da v2.17.0 (em produção, sem as funções de script antigas, código em `src/widget/`). Funcionalidades da v2.16.0: CLIENTE começa com 0 e fica editável (RN-34), contas bloqueadas (RN-33) e máquina já escolhida no topo do subgrupo (RN-25). 103 testes automáticos passando, executados também no CI (GitHub Actions, Chrome headless). Produção: v2.17.0, publicada como pacote hospedado no SAC (`release-sac`). |
 
 ---
 
@@ -89,7 +89,7 @@ O widget **não grava sozinho no modelo**: a API de Custom Widget do SAC não of
 | `tools/release-prod.js` | Gera o JSON de produção apontando para uma tag (jsDelivr). | — |
 | `tools/release-sac.js` | Gera **JSON + zip** para hospedar o widget no próprio SAC. | Produção (tag) sai em `releases/sac/` (versionado); DEV (`--dev`) sai em `dist/` (ignorada pelo git). |
 | `test/server.js` | Servidor local de testes (porta 5180). | — |
-| `test/harness.html` | 96 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
+| `test/harness.html` | 103 testes automáticos no navegador. | `npm test` roda no Chrome/Edge headless (`tools/run-tests.js`). |
 | `tools/run-tests.js` | Sobe o servidor de testes e roda o harness num Chrome/Edge headless; sai com erro se algum teste falhar. | Usado pelo CI (`.github/workflows/tests.yml`). |
 | `test/mock-binding.js` | Simula os bindings e a DataSource do SAC. | Dados fictícios (C1, C2, Ana, Bruno, QTDE, CUSTO). |
 | `test/coexist.html` | Verifica PROD + DEV carregados na mesma página. | — |
@@ -1256,7 +1256,8 @@ Nome: setMemberResult(ok)  (#L2467)  — aviso "Membro X criado/excluído com su
 ```text
 Nome: _render  (#L2535)  — seção 5.2.
 Nome: _renderSubgroupSelect(item, renderRow, bestRowByDim0)  (#L2928)  — linha única do subgrupo de netos. Regra: RN-25.
-Nome: _buildDropdownCell(td, rowIndex, dimensionId, label, id, options, onPick)  (#L3098)  — célula Select (Enter/Espaço abre, Esc fecha, setas navegam).
+Nome: _buildDropdownCell(td, rowIndex, dimensionId, label, id, options, onPick)  (#L3098)  — célula Select (combobox): Enter/Espaço abre; com a lista aberta, ↑/↓ percorrem as opções, Enter/Espaço escolhe (no valor atual só fecha), Esc/Tab fecham; com ela fechada, as setas navegam entre células.
+Nome: _moveDropdownHighlight / _pickHighlighted / _cellAriaLabel  — teclado na lista aberta (foco fica na célula, opção destacada via aria-activedescendant) e nome acessível "coluna — conta".
 Nome: _openDropdown / _closeDropdown  (#L3137 / #L3209)  — lista posicionada sob a célula (ou acima, se não couber); remove ROOT; mensagem "Sem opções..." se vazia.
 Nome: _handleArrowNavigation(e, el)  (#L3055)  — setas movem o foco na grade de inputs e dropdowns.
 Nome: _bindSelectionKeys / _bindDragSelection / _selectRange  (#L2012 / #L1987 / #L1950)  — seleção de células de medida (arrasto, Ctrl+A, Ctrl+Shift+setas, Esc).
@@ -1440,8 +1441,23 @@ Nome: _debugLog  (#L899)  — logs "[DropdownTable]" só com debugMode.
 
 | Item | Informação |
 |---|---|
-| Data Actions usadas pelo projeto | **Não identificado no código analisado.** Nenhuma Data Action é chamada pelo widget nem pelos scripts do README. |
-| Recomendação existente (📄 README) | Para gravar **null** de verdade (em vez de 0), seria necessária uma Data Action que apague os zeros depois do save. Também resolveria o desempate entre combinações com 0 ao recarregar a story. **Não implementada.** |
+| Data Actions chamadas pelo widget | Nenhuma. O widget não dispara Data Actions. |
+| Base NÃO APLICÁVEL (preset) | Uma Data Action grava, por cliente, os valores da combinação com todas as dimensões em NÃO APLICÁVEL (ver RN-29). |
+| Limpeza de zeros da SAPORE | 💬 **Informado em sessão:** existe a Data Action abaixo, que apaga as combinações com Responsabilidade **SAPORE** em que QTDE e CUSTO são 0, no cliente do parâmetro `%CLIENTE%`. Não é chamada pelo widget. |
+
+```text
+MEMBERSET [d/Measures] = ("QTDE","CUSTO")
+MEMBERSET [d/DIM_DADOSCAP] = %CLIENTE%
+MEMBERSET [d/RESPONSABILIDADE] = "SAPORE"
+
+// Limpa a responsabilidade SAPORE sempre que QTDE e CUSTO forem 0
+IF RESULTLOOKUP([d/Measures] = "QTDE") = 0 AND RESULTLOOKUP([d/Measures] = "CUSTO") = 0 THEN
+	DELETE()
+ENDIF
+```
+
+- **O que ela resolve:** o desempate entre combinações SAPORE zeradas ao recarregar a story (quando a conta troca de combinação, o endereço antigo recebe 0 — ver "Valor para apagar").
+- **O que ela não cobre:** combinações com Responsabilidade **CLIENTE** em 0 (que hoje é o valor inicial do CLIENTE, RN-34) e a base NÃO APLICÁVEL, que fica protegida por estar fora do `MEMBERSET`.
 
 ---
 
@@ -1552,7 +1568,7 @@ flowchart TD
 | Medidas bloqueadas | Tudo NÃO APLICÁVEL (RN-11), Responsabilidade em NÃO APLICÁVEL (RN-29) ou membro "não recebe valor" (RN-10) | Tooltip do input | Escolher a Responsabilidade (SAPORE) / revisar `noValueMembers`. |
 | Periodicidade/Fonte não abrem | Responsabilidade ainda em NÃO APLICÁVEL (RN-30) | Tooltip "Escolha … primeiro" | Escolher a Responsabilidade antes. |
 | Valores da base não aparecem | Data Action não gravou para o cliente/versão/data filtrados, ou o binding não traz o nível folha NÃO APLICÁVEL | Tabela nativa filtrada em NÃO APLICÁVEL; modo diagnóstico | Rodar a Data Action / incluir as folhas no binding. |
-| Ao recarregar, aparece CLIENTE (0) em vez da base | Conta foi salva em CLIENTE e depois voltada para NÃO APLICÁVEL: o 0 continua gravado (RN-32 prioriza CLIENTE) | Tabela nativa da conta | Data Action de limpeza dos zeros (ou re-executar o preset). |
+| Ao recarregar, aparece CLIENTE (0) em vez da base | Conta foi salva em CLIENTE e depois voltada para NÃO APLICÁVEL: o 0 continua gravado (RN-32 prioriza CLIENTE) | Tabela nativa da conta | A Data Action de limpeza existente só apaga zeros da SAPORE: o CLIENTE (0) fica. Apagar o valor na tabela nativa ou re-executar o preset. |
 | CLIENTE não grava 0 | Dimensão/membro com outro nome; painel com regra diferente | Painel → Gravação | Ajustar `DIM=MEMBRO`. |
 | "Preenchimento obrigatório" no save | `deleteValue` vazio | Painel → Valor para apagar | Usar `0`. |
 | `setUserInput` falha (linha vermelha) | Hierarquia errada, membro inexistente, sem permissão, célula bloqueada, contexto da Tabela | Diagnóstico `[DropdownTable] Gravação`; `writeHierarchies` | Corrigir hierarquia/permissões/filtros. |
@@ -1590,7 +1606,7 @@ flowchart TD
 | Alterar a tabela (colunas/linhas) | Bindings no Builder; `_render`; `renderRow` | Mudar dimensões no binding afeta o endereço (RN-13). |
 | Alterar uma medida | Builder (`myDataBinding`); `_getMeasureIdByKey` se o ID não resolver | Verificar `@MeasureDimension` no diagnóstico. |
 | Alterar uma dimensão | Builder + painel (Dropdowns, Hierarquias, Membros sem valor) | Ver matriz de impacto. |
-| Alterar uma Data Action | **Não há Data Actions no projeto.** | — |
+| Alterar uma Data Action | No SAC (o widget não chama nenhuma). Base: preset da RN-29; limpeza de zeros da SAPORE: seção 15. | — |
 | Alterar o fluxo de save | Script `onSaveRequested` (story) + `clearPendingChanges`/`_bindSaveButton` | Manter a ordem: `getWriteCount` → loop → `submitData` → `clearPendingChanges`. |
 | Alterar a aparência | CSS do template (tokens `--sap-*`) e painel | Testes K. |
 | Corrigir um erro | Ligar o modo diagnóstico, reproduzir no harness (`test/mock-binding.js`), criar teste que falha, corrigir | Rodar todos os testes e `coexist.html`. |
@@ -1668,7 +1684,8 @@ flowchart TD
 - **Isolamento:** o código fica numa IIFE; a tag do elemento vem de `DT_TAG`/`?tag=`; `customElements.define` só se ainda não existir. Isso permite PROD e DEV na mesma story.
 - **Segurança:** todo dado do modelo entra no DOM via `textContent`/`createTextNode`; `innerHTML` só com conteúdo fixo (ícones) ou para limpar elementos. Cores do painel entram como variáveis CSS. `?tag=` aceita só `[a-z0-9-]`. Modo diagnóstico escreve dados no console (manter desligado em produção).
 - **Propriedades e eventos:** o widget emite `propertiesChanged` de forma síncrona e os eventos em microtask (`_emitEvent`), para que métodos com `body` leiam valores já atualizados.
-- **Desempenho:** hash do binding em vez de cópia; caches por render (`_defaultMemberCache`, `_memberLabelIndex`, `_fallbackOptionsCache`) e por binding (`_accountIndexCache`); endereço calculado uma vez por linha.
+- **Desempenho:** hash do binding em vez de cópia; caches por render (`_defaultMemberCache`, `_memberLabelIndex`, `_fallbackOptionsCache`) e por binding (`_accountIndexCache`); endereço calculado uma vez por linha. Trocar um dropdown atualiza só a linha; o redesenho completo (recarga de dados, salvar, troca de conta do subgrupo) mede ~0,15 s com 100 linhas, ~0,5 s com 1.000 e ~1,7 s com 3.000, a maior parte no layout da tabela pelo navegador. Decisão: manter (volume de produção não justifica largura fixa de colunas nem render só das linhas visíveis).
+- **Teclado e acessibilidade:** células de dropdown são `combobox` (`aria-expanded`, `aria-controls`, nome "coluna — conta"); a lista é `listbox` com `option`/`aria-selected`. Com a lista aberta, ↑/↓ destacam a opção (`aria-activedescendant`, o foco fica na célula), Enter/Espaço escolhe e Esc/Tab fecham. Dropdown travado pela liberação tem `aria-disabled`; campos de medida têm nome "medida — conta"; o aviso do topo é `role=status` (anunciado pelo leitor de tela).
 - **Estado em memória:** pendências e seleções vivem só no navegador. Recarregar a página descarta o que não foi salvo. `pendingChanges` não é restaurado da story (RN-21).
 - **Chaves de estado:** seleções usam o ID da conta (estável); medidas locais usam o `rowIndex` (🔎 estável enquanto o binding não muda; mudanças fora da janela pós-save limpam o estado).
 - **Hospedagem:** jsDelivr com tag fixa (imutável) ou pacote hospedado no SAC (`release-sac.js`, URLs relativas). O GitHub Pages não é mais usado pela produção.

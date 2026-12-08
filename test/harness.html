@@ -19,6 +19,8 @@
 
 <h2>A — modo explícito (painel) + childrenBinding + valuesBinding</h2>
 <div class="widget-box"><dropdowntable-widget id="wA" style="display:block;width:900px;height:260px"></dropdowntable-widget></div>
+<h2>K — teclado e acessibilidade (lista do dropdown)</h2>
+<div class="widget-box"><dropdowntable-widget id="wK" style="display:block;width:900px;height:260px"></dropdowntable-widget></div>
 <h2>B — modo explícito só com getMembers() (sem childrenBinding/valuesBinding)</h2>
 <div class="widget-box"><dropdowntable-widget id="wB" style="display:block;width:900px;height:220px"></dropdowntable-widget></div>
 <h2>D — valores gravados no próprio binding principal (sem childrenBinding/valuesBinding)</h2>
@@ -675,6 +677,54 @@
     check("P10 regra desligada (campo vazio): comportamento anterior — move e zera a base",
       p10Free && p10.join() === ["PERIODICIDADE=NA,RESPONSABILIDADE=NA:CUSTO=0", "PERIODICIDADE=NA,RESPONSABILIDADE=NA:QTDE=0"].concat(BASE_SAP).sort().join(),
       { livre: p10Free, writes: p10 });
+
+    // ── K ─────────────────────────────────────────────────────────
+    var K = document.getElementById("wK");
+    setup(K, {
+      styleConfig: { dropdownDimensions: ["PERIODICIDADE", "RESPONSAVEL"] },
+      childrenBinding: M.childrenBinding(),
+      valuesBinding: M.valuesBinding()
+    });
+    await tick();
+    function key(el, k) { el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); }
+    // Referência: quantos onDropdownChanged a escolha pelo mouse gera neste harness
+    K._events = []; pick(K, 1, 1, "Bruno"); await tick();
+    var kMouseEvents = K._events.filter(function(ev) { return ev.name === "onDropdownChanged"; }).length;
+    var kdd = dropdown(K, 1, 0);
+    var klist = K.shadowRoot.getElementById("dt-dropdown");
+    check("K1 célula de dropdown é combobox fechado com nome da coluna e da conta",
+      kdd.getAttribute("role") === "combobox" && kdd.getAttribute("aria-expanded") === "false" && /Conta 1/.test(kdd.getAttribute("aria-label") || ""),
+      { role: kdd.getAttribute("role"), exp: kdd.getAttribute("aria-expanded"), label: kdd.getAttribute("aria-label") });
+    key(kdd, "Enter");
+    var kopts = K.shadowRoot.querySelectorAll(".dt-dropdown-item");
+    check("K2 Enter abre a lista (listbox com options, valor atual aria-selected)",
+      kdd.getAttribute("aria-expanded") === "true" && klist.getAttribute("role") === "listbox" && !klist.classList.contains("hidden") &&
+      kopts.length === 2 && kopts[0].getAttribute("role") === "option" && kopts[0].getAttribute("aria-selected") === "true",
+      { exp: kdd.getAttribute("aria-expanded"), n: kopts.length });
+    key(kdd, "ArrowDown");
+    var kact = K.shadowRoot.querySelector(".dt-dropdown-item.kb-active");
+    check("K3 seta para baixo destaca a próxima opção (aria-activedescendant)",
+      kact && kact.textContent === "Anual" && kdd.getAttribute("aria-activedescendant") === kact.id,
+      { ativo: kact && kact.textContent, ad: kdd.getAttribute("aria-activedescendant") });
+    K._events = [];
+    key(kdd, "Enter");
+    await tick();
+    check("K4 Enter escolhe a opção destacada, fecha a lista e dispara onDropdownChanged como o mouse",
+      rowCells(K, 1)[1] === "Anual" && klist.classList.contains("hidden") && kdd.getAttribute("aria-expanded") === "false" &&
+      kMouseEvents > 0 && K._events.filter(function(ev) { return ev.name === "onDropdownChanged"; }).length === kMouseEvents,
+      { linha: rowCells(K, 1), eventos: K._events.map(function(ev) { return ev.name; }) });
+    K._events = [];
+    key(kdd, "Enter");
+    key(kdd, "Enter");
+    await tick();
+    check("K5 abrir e dar Enter sem mover só fecha (não registra troca)",
+      klist.classList.contains("hidden") && rowCells(K, 1)[1] === "Anual" && K._events.length === 0,
+      { eventos: K._events.map(function(ev) { return ev.name; }) });
+    key(kdd, "Enter");
+    key(kdd, "Escape");
+    check("K6 Escape fecha a lista", klist.classList.contains("hidden") && kdd.getAttribute("aria-expanded") === "false");
+    var kin = K.shadowRoot.querySelector('tr[data-row-index="1"] td.dt-mcell input');
+    check("K7 campo de medida tem nome acessível (medida — conta)", /Conta 1/.test(kin.getAttribute("aria-label") || ""), kin.getAttribute("aria-label"));
 
   } catch (e) {
     check("Erro inesperado no teste", false, String(e && e.stack || e));

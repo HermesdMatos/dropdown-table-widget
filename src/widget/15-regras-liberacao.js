@@ -281,6 +281,7 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
       if (!dd._feedKey || dd._feedKey === "dimensions_0" || (gate && dd._feedKey === gate.key)) { continue; }
       dd.classList.toggle("dt-dd-locked", ddLocked);
       dd.tabIndex = ddLocked ? -1 : 0;
+      if (ddLocked) { dd.setAttribute("aria-disabled", "true"); } else { dd.removeAttribute("aria-disabled"); }
       dd.title = ddLocked ? "Escolha " + gateLabel + " primeiro" : "";
     }
     var inputs = tr.querySelectorAll("td.dt-mcell input");

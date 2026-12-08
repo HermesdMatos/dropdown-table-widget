@@ -201,7 +201,7 @@ TMPL.innerHTML = `
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .dt-dropdown-item:hover { background: #eaecee; }
+  .dt-dropdown-item:hover, .dt-dropdown-item.kb-active { background: #eaecee; }
   .dt-dropdown-item.selected {
     background: var(--dropdown-highlight-color, var(--sap-info-bg));
     color: var(--sap-brand-hover);
@@ -429,7 +429,7 @@ TMPL.innerHTML = `
     <div class="dt-title hidden" id="dt-title"></div>
     <button class="dt-save-btn" id="dt-save-btn">Salvar</button>
   </div>
-  <div class="dt-notice hidden" id="dt-notice"></div>
+  <div class="dt-notice hidden" id="dt-notice" role="status" aria-live="polite"></div>
   <div class="dt-wrapper" id="dt-wrapper">
   <table id="dt-table">
     <thead><tr id="dt-header"></tr></thead>
@@ -440,7 +440,7 @@ TMPL.innerHTML = `
     <div class="dt-busy"><span></span><span></span><span></span></div>
     <div class="dt-loading-text">Carregando...</div>
   </div>
-  <div class="dt-dropdown-list hidden" id="dt-dropdown"></div>
+  <div class="dt-dropdown-list hidden" id="dt-dropdown" role="listbox"></div>
 
   <!-- Context Menu — dentro do wrapper para position:absolute funcionar corretamente -->
   <div class="dt-ctx-menu hidden" id="dt-ctx-menu">

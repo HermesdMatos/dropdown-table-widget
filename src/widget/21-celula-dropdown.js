@@ -27,6 +27,13 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     wrapper.appendChild(valueSpan);
     wrapper.appendChild(arrow);
 
+    // Leitor de tela: célula é um combobox que abre a lista (dt-dropdown, role=listbox)
+    wrapper.setAttribute("role", "combobox");
+    wrapper.setAttribute("aria-haspopup", "listbox");
+    wrapper.setAttribute("aria-expanded", "false");
+    wrapper.setAttribute("aria-controls", "dt-dropdown");
+    wrapper.setAttribute("aria-label", self._cellAriaLabel(rowIndex, dimensionId));
+
     wrapper.addEventListener("click", function(e) {
       e.stopPropagation();
       if (!onPick && self._isDropdownLocked(rowIndex, dimensionId)) { self._closeDropdown(); return; }
@@ -34,6 +41,16 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
       self._openDropdown(wrapper, rowIndex, dimensionId, effectiveId, options, onPick);
     });
     wrapper.addEventListener("keydown", function(e) {
+      // Lista aberta: setas percorrem as opções, Enter/Espaço escolhe, Tab fecha
+      if (self._activeCell === wrapper) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          self._moveDropdownHighlight(e.key === "ArrowDown" ? 1 : -1);
+          return;
+        }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); self._pickHighlighted(); return; }
+        if (e.key === "Tab") { self._closeDropdown(); return; }
+      }
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wrapper.click(); }
       if (e.key === "Escape") { self._closeDropdown(); }
       self._handleArrowNavigation(e, wrapper);
@@ -49,7 +66,11 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
     if (!options) { options = []; }
 
     cellEl.classList.add("active");
+    cellEl.setAttribute("aria-expanded", "true");
     this._activeCell = cellEl;
+    this._ddItems = [];      // opções escolhíveis pelo teclado
+    this._ddActive = -1;     // índice destacado pelo teclado
+    this._ddSelected = -1;   // índice do valor atual
 
     var list = this.shadowRoot.getElementById("dt-dropdown");
     list.innerHTML = "";
@@ -84,12 +105,21 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
         var item = document.createElement("div");
         item.className = isSelected ? "dt-dropdown-item selected" : "dt-dropdown-item";
         item.textContent = opt.label;
-        item.addEventListener("mousedown", function(e) {
-          e.preventDefault();
+        item.id = "dt-dd-opt-" + self._ddItems.length;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", isSelected ? "true" : "false");
+        // Mesma ação para o mouse (mousedown) e o teclado (_pickHighlighted)
+        item._pick = function() {
           if (onPick) { self._closeDropdown(); onPick(opt); return; }
           self._selectValue(rowIndex, dimensionId, opt.value, opt.label);
           self._closeDropdown();
+        };
+        item.addEventListener("mousedown", function(e) {
+          e.preventDefault();
+          item._pick();
         });
+        if (isSelected && self._ddSelected === -1) { self._ddSelected = self._ddItems.length; }
+        self._ddItems.push(item);
         list.appendChild(item);
       })(filteredOptions[i]);
     }
@@ -117,7 +147,49 @@ class DropdownTableWidget extends HTMLElement { // build:remove-line
   _closeDropdown() {
     var list = this.shadowRoot.getElementById("dt-dropdown");
     if (list) { list.classList.add("hidden"); list.innerHTML = ""; }
-    if (this._activeCell) { this._activeCell.classList.remove("active"); this._activeCell = null; }
+    if (this._activeCell) {
+      this._activeCell.classList.remove("active");
+      this._activeCell.setAttribute("aria-expanded", "false");
+      this._activeCell.removeAttribute("aria-activedescendant");
+      this._activeCell = null;
+    }
+    this._ddItems = [];
+    this._ddActive = -1;
+    this._ddSelected = -1;
+  }
+
+  // Teclado na lista aberta: o foco fica na célula e a opção destacada é anunciada
+  // por aria-activedescendant. A primeira seta parte do valor atual.
+  _moveDropdownHighlight(delta) {
+    var items = this._ddItems || [];
+    if (items.length === 0 || !this._activeCell) { return; }
+    var from = this._ddActive !== -1 ? this._ddActive : this._ddSelected;
+    var next = from === -1 ? (delta > 0 ? 0 : items.length - 1) : from + delta;
+    next = Math.max(0, Math.min(items.length - 1, next));
+    if (this._ddActive !== -1 && items[this._ddActive]) { items[this._ddActive].classList.remove("kb-active"); }
+    this._ddActive = next;
+    items[next].classList.add("kb-active");
+    this._activeCell.setAttribute("aria-activedescendant", items[next].id);
+    if (items[next].scrollIntoView) { items[next].scrollIntoView({ block: "nearest" }); }
+  }
+
+  // Enter/Espaço com a lista aberta: escolhe a opção destacada. Sem destaque (ou o próprio
+  // valor atual), só fecha a lista — não registra troca.
+  _pickHighlighted() {
+    var items = this._ddItems || [];
+    var idx = this._ddActive;
+    if (idx === -1 || idx === this._ddSelected || !items[idx]) { this._closeDropdown(); return; }
+    items[idx]._pick();
+  }
+
+  // Nome acessível da célula: coluna — conta (ex: "Periodicidade — Conta 1")
+  _cellAriaLabel(rowIndex, feedKey) {
+    var col = parseInt(String(feedKey).replace("dimensions_", ""), 10);
+    var colLabel = (this._dimLabels && this._dimLabels[col]) || feedKey;
+    var row = (this._data && this._data[rowIndex]) || {};
+    var acc = row.dimensions_0 || {};
+    var accLabel = acc.label || acc.id || "";
+    return accLabel && col !== 0 ? colLabel + " — " + accLabel : colLabel;
   }
 
 } // build:remove-line
